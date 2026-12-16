@@ -9,6 +9,24 @@ function field(v,label,max,required=false){
  const s=v.trim();if(required&&!s)throw Error(label+' is required');return s;
 }
 export function recipeId(filename){const match=FILE.exec(filename);return match?'inbox_recipe_'+match[1]:null}
+// A companion manifest may attach one cover without rewriting a recipe.
+export function photoRecipeId(filename){return typeof filename==='string'&&filename.endsWith('.photo.json')?recipeId(filename.replace(/\.photo\.json$/,'.json')):null}
+export function canAttachPhoto(record){return !!record&&record.type==='recipe'&&!record.deleted&&!record.inboxPhotoImported&&!record.photos?.length}
+export function validatePhotoUrl(value){
+ const source=field(value,'photo URL',2000,true);let url;try{url=new URL(source)}catch{throw Error('Invalid photo URL')}
+ if(url.protocol!=='https:'||url.username||url.password||url.port||!/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i.test(url.hostname)||/\.(local|internal|localhost|test|invalid|example|onion)$/i.test(url.hostname))throw Error('Use a public HTTPS photo URL');
+ return url.href;
+}
+export function parsePhotoManifest(input){
+ if(!input||input.version!==1)throw Error('Expected photo manifest version 1');
+ return {url:validatePhotoUrl(input.url),credit:field(input.credit,'photo credit',300),source:field(input.source,'photo source',2000)};
+}
+export function planCoverPhoto(record,photo,manifest,stamp){
+ if(!canAttachPhoto(record))return [];
+ if(!photo?.id||!photo?.publicId||typeof photo.url!=='string'||!/^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\//.test(photo.url))throw Error('Invalid uploaded cover photo');
+ const attachment={...photo,sourceUrl:manifest.url,...(manifest.credit?{credit:manifest.credit}:{}),...(manifest.source?{sourcePage:manifest.source}:{})};
+ return [{id:record.id,base:record,value:{...record,photos:[attachment],coverPhotoId:photo.id,inboxPhotoImported:true,updatedAt:stamp}}];
+}
 export function planRecipe(input,filename,{ingredients,get,date,stamp,uuid}){
  const id=recipeId(filename);if(!id)throw Error('Invalid recipe filename');
  if(get(id))return [];
@@ -38,7 +56,7 @@ export function planRecipe(input,filename,{ingredients,get,date,stamp,uuid}){
  ops.push({id,value:recipe,base:null});
  return ops;
 }
-export function createRecipeInbox({ready,ingredients,get,persist,date,notify}){
+export function createRecipeInbox({ready,ingredients,get,persist,date,notify,uploadPhoto}){
  const storageKey='red-ridge-recipe-inbox-read-token-v1';
  let token='',status='Not connected',busy=false,enabled=false;
  try{token=localStorage.getItem(storageKey)||''}catch{}
@@ -54,7 +72,7 @@ export function createRecipeInbox({ready,ingredients,get,persist,date,notify}){
  async function verify(credential){const repo=await request('',credential);if(repo.private!==true||repo.full_name?.toLowerCase()!==INBOX_REPO)throw Error('Recipe inbox must be the designated private repository')}
  async function sync(){
   if(!enabled||busy||!ready()||!navigator.onLine)return;
-  busy=true;const credential=token;let added=0,errors=[];
+  busy=true;const credential=token;let added=0,photosAdded=0,errors=[];
   const run=async()=>{
    if(!enabled||credential!==token||!ready())return;
    update('Checking private recipe inbox…');
@@ -76,8 +94,26 @@ export function createRecipeInbox({ready,ingredients,get,persist,date,notify}){
      added++;
     }catch(err){errors.push(file.name+': '+err.message);if(errors.length>=5)break}
    }
+   // Process companions after recipes; older clients ignore these filenames.
+   for(const file of entries){
+    if(!enabled||credential!==token||!ready()||errors.length>=5)break;
+    const id=photoRecipeId(file.name||'');
+    if(file.type!=='file'||!id||!canAttachPhoto(get(id)))continue;
+    try{
+     if(file.size>160000)throw Error('Photo manifest is too large');
+     const manifest=parsePhotoManifest(await request('/contents/inbox/'+encodeURIComponent(file.name),credential,true));
+     if(!enabled||credential!==token||!ready()||!canAttachPhoto(get(id)))continue;
+     update('Importing cover photo…');
+     const photo=await uploadPhoto({id:'inbox_cover_'+id.slice('inbox_recipe_'.length),url:manifest.url});
+     if(!enabled||credential!==token||!ready())break;
+     const ops=planCoverPhoto(get(id),photo,manifest,new Date().toISOString());
+     if(!ops.length)continue;
+     await persist(ops,{waitForServer:true});photosAdded++;
+    }catch(err){errors.push(file.name+': '+err.message)}
+   }
+   if(photosAdded)notify(photosAdded===1?'Recipe cover photo received':photosAdded+' recipe cover photos received');
    if(added)notify(added===1?'Recipe received from ChatGPT':added+' recipes received from ChatGPT');
-   if(enabled&&credential===token)update(errors.length?'Imported '+added+' · '+errors.join(' · '):added?'Imported '+added+' · Up to date':'Up to date · '+new Date().toLocaleTimeString());
+   if(enabled&&credential===token){const summary='Imported '+added+' recipe'+(added===1?'':'s')+', '+photosAdded+' cover photo'+(photosAdded===1?'':'s');update(errors.length?summary+' · '+errors.join(' · '):added||photosAdded?summary+' · Up to date':'Up to date · '+new Date().toLocaleTimeString())}
   };
   try{if(navigator.locks)await navigator.locks.request('red-ridge-recipe-inbox',{ifAvailable:true},lock=>lock?run():undefined);else await run()}
   catch(err){if(enabled&&credential===token)update('Inbox: '+err.message)}
