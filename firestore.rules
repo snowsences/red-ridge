@@ -98,6 +98,40 @@ service cloud.firestore {
         && data.data.size() <= 600000;
     }
 
+    // Account-wide recipe inbox credential, separate from journal records and exports.
+    match /users/{userId}/privateSettings/recipeInbox {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasAll(['token', 'leaseOwner', 'leaseUntil'])
+        && request.resource.data.keys().hasOnly(['token', 'leaseOwner', 'leaseUntil'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() <= 512
+        && (request.resource.data.token == '' || request.resource.data.token.matches('^github_pat_[A-Za-z0-9_]+
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validRecord(request.resource.data, recordId);
+      allow update: if isOwner(userId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.type == resource.data.type
+        && validRecord(request.resource.data, recordId);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/dailyPhotos/{photoId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && validLegacyPhoto(request.resource.data, photoId);
+      allow delete: if isOwner(userId);
+    }
+  }
+}
+))
+        && request.resource.data.leaseOwner is string
+        && request.resource.data.leaseOwner.size() <= 128
+        && request.resource.data.leaseUntil is int
+        && request.resource.data.leaseUntil >= 0;
+      allow delete: if false;
+    }
+
     match /users/{userId}/dailyRecords/{recordId} {
       allow read: if isOwner(userId);
       allow create: if isOwner(userId) && validRecord(request.resource.data, recordId);

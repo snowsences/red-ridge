@@ -56,13 +56,16 @@ export function planRecipe(input,filename,{ingredients,get,date,stamp,uuid}){
  ops.push({id,value:recipe,base:null});
  return ops;
 }
-export function createRecipeInbox({ready,ingredients,get,persist,date,notify,uploadPhoto}){
+export function createRecipeInbox({ready,ingredients,get,persist,date,notify,uploadPhoto,account}){
  const storageKey='red-ridge-recipe-inbox-read-token-v1';
- let token='',status='Not connected',busy=false,enabled=false;
+ let token='',status='Checking account connection…',busy=false,enabled=false,paused=false,generation=0;
+ const device=crypto.randomUUID();
  try{token=localStorage.getItem(storageKey)||''}catch{}
  enabled=!!token;
  function update(message){status=message;const el=document.querySelector('#recipeInboxStatus');if(el)el.textContent=message}
- function forget(){enabled=false;token='';try{localStorage.removeItem(storageKey)}catch{}update('Not connected')}
+ function clearLocal(){token='';try{localStorage.removeItem(storageKey)}catch{}}
+ function forget(){paused=true;generation++;enabled=false;clearLocal();update('Signed out')}
+ const permissionDenied=err=>err?.code==='permission-denied'||err?.code==='firestore/permission-denied';
  async function request(path,credential,raw=false){
   const response=await fetch('https://api.github.com/repos/'+INBOX_REPO+path,{headers:{Authorization:'Bearer '+credential,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},cache:'no-store',redirect:'error'});
   if(!response.ok)throw Error('GitHub returned '+response.status+(response.status===404?' (check the private repo, inbox folder and token access)':''));
@@ -71,23 +74,33 @@ export function createRecipeInbox({ready,ingredients,get,persist,date,notify,upl
  }
  async function verify(credential){const repo=await request('',credential);if(repo.private!==true||repo.full_name?.toLowerCase()!==INBOX_REPO)throw Error('Recipe inbox must be the designated private repository')}
  async function sync(){
-  if(!enabled||busy||!ready()||!navigator.onLine)return;
-  busy=true;const credential=token;let added=0,photosAdded=0,errors=[];
+  if(paused||busy||!ready()||!navigator.onLine)return;
+  busy=true;const runGeneration=generation;let credential='',lease=false,legacy=false,added=0,photosAdded=0,errors=[];
+  const active=()=>!paused&&generation===runGeneration&&ready();
+  const stillOwn=async()=>{if(!active())return false;if(legacy)return credential===token;return lease&&await account.renew(device,credential)&&active()};
   const run=async()=>{
-   if(!enabled||credential!==token||!ready())return;
+   if(!active())return;
+   try{
+    const result=await account.acquire(device,token);
+    if(result.state==='busy'){enabled=true;clearLocal();update('Connected on all devices · another device is syncing');return}
+    if(result.state==='disconnected'){enabled=false;clearLocal();update('Not connected · connect once for all devices');return}
+    if(result.state!=='acquired')throw Error('Unexpected account connection state');
+    lease=true;credential=result.token;enabled=true;clearLocal();
+   }catch(err){if(!permissionDenied(err))throw err;legacy=true;credential=token;enabled=!!credential;if(!credential){update('Account connection unavailable · update Firestore rules');return}}
+   if(!active())return;
    update('Checking private recipe inbox…');
    await verify(credential);
    const entries=await request('/contents/inbox',credential);
    if(!Array.isArray(entries))throw Error('Inbox folder not found');
    if(entries.length>=1000)throw Error('Inbox folder is full; archive processed files');
    for(const file of entries){
-    if(!enabled||credential!==token||!ready())break;
+    if(!await stillOwn())break;
     const id=recipeId(file.name||'');
     if(file.type!=='file'||!id||get(id))continue;
     try{
      if(file.size>160000)throw Error('Recipe file is too large');
      const input=await request('/contents/inbox/'+encodeURIComponent(file.name),credential,true);
-     if(!enabled||credential!==token||!ready())break;
+     if(!await stillOwn())break;
      const ops=planRecipe(input,file.name,{ingredients:ingredients(),get,date:date(),stamp:new Date().toISOString(),uuid:()=>crypto.randomUUID()});
      if(!ops.length)continue;
      await persist(ops,{waitForServer:true});
@@ -96,16 +109,16 @@ export function createRecipeInbox({ready,ingredients,get,persist,date,notify,upl
    }
    // Process companions after recipes; older clients ignore these filenames.
    for(const file of entries){
-    if(!enabled||credential!==token||!ready()||errors.length>=5)break;
+    if(errors.length>=5||!await stillOwn())break;
     const id=photoRecipeId(file.name||'');
     if(file.type!=='file'||!id||!canAttachPhoto(get(id)))continue;
     try{
      if(file.size>160000)throw Error('Photo manifest is too large');
      const manifest=parsePhotoManifest(await request('/contents/inbox/'+encodeURIComponent(file.name),credential,true));
-     if(!enabled||credential!==token||!ready()||!canAttachPhoto(get(id)))continue;
+     if(!await stillOwn()||!canAttachPhoto(get(id)))continue;
      update('Importing cover photo…');
      const photo=await uploadPhoto({id:'inbox_cover_'+id.slice('inbox_recipe_'.length),url:manifest.url});
-     if(!enabled||credential!==token||!ready())break;
+     if(!await stillOwn())break;
      const ops=planCoverPhoto(get(id),photo,manifest,new Date().toISOString());
      if(!ops.length)continue;
      await persist(ops,{waitForServer:true});photosAdded++;
@@ -113,24 +126,25 @@ export function createRecipeInbox({ready,ingredients,get,persist,date,notify,upl
    }
    if(photosAdded)notify(photosAdded===1?'Recipe cover photo received':photosAdded+' recipe cover photos received');
    if(added)notify(added===1?'Recipe received from ChatGPT':added+' recipes received from ChatGPT');
-   if(enabled&&credential===token){const summary='Imported '+added+' recipe'+(added===1?'':'s')+', '+photosAdded+' cover photo'+(photosAdded===1?'':'s');update(errors.length?summary+' · '+errors.join(' · '):added||photosAdded?summary+' · Up to date':'Up to date · '+new Date().toLocaleTimeString())}
+   if(active()&&enabled){const summary='Imported '+added+' recipe'+(added===1?'':'s')+', '+photosAdded+' cover photo'+(photosAdded===1?'':'s');update(errors.length?summary+' · '+errors.join(' · '):added||photosAdded?summary+' · Up to date'+(legacy?' · this device only':' · all devices'):'Up to date · '+new Date().toLocaleTimeString()+(legacy?' · this device only (update Firestore rules)':' · all devices'))}
   };
   try{if(navigator.locks)await navigator.locks.request('red-ridge-recipe-inbox',{ifAvailable:true},lock=>lock?run():undefined);else await run()}
-  catch(err){if(enabled&&credential===token)update('Inbox: '+err.message)}
-  finally{busy=false}
+  catch(err){if(!paused&&generation===runGeneration)update('Inbox: '+err.message)}
+  finally{if(lease)try{await account.release(device)}catch{}busy=false}
  }
  function mount(host){
   if(!host)return;
-  host.innerHTML='<h2>ChatGPT recipe inbox</h2><p>Automatically import recipes from your private GitHub inbox while Red Ridge is open and signed in.</p><p class="small">Repository: snowsences/red-ridge-recipes. Use a fine-grained GitHub token with Contents: read-only for this repository only. The token is stored in this browser, not sent to Firebase. Set up on one personal device.</p><label>Read-only token <input id="recipeInboxToken" type="password" autocomplete="off" placeholder="github_pat_…"></label><button class="primary" id="recipeInboxConnect">Connect</button><button class="secondary" id="recipeInboxSync">Sync now</button><button class="ghost" id="recipeInboxDisconnect">Disconnect</button><p class="small" id="recipeInboxStatus" role="status"></p>';
+  host.innerHTML='<h2>ChatGPT recipe inbox</h2><p>Automatically import recipes from your private GitHub inbox while Red Ridge is open and signed in.</p><p class="small">Repository: snowsences/red-ridge-recipes. Use a fine-grained GitHub token with Contents: read-only for this repository only. Connect once for all your signed-in devices. The read-only token is stored in a private owner-only Firebase settings document, separate from journal data and backups.</p><label>Read-only token <input id="recipeInboxToken" type="password" autocomplete="off" placeholder="github_pat_…"></label><button class="primary" id="recipeInboxConnect">Connect</button><button class="secondary" id="recipeInboxSync">Sync now</button><button class="ghost" id="recipeInboxDisconnect">Disconnect all devices</button><p class="small" id="recipeInboxStatus" role="status"></p>';
   const input=host.querySelector('#recipeInboxToken'),connect=host.querySelector('#recipeInboxConnect');
-  update(status==='Not connected'&&enabled?'Connected · waiting for sync':status);
+  update(status);
   connect.onclick=async()=>{
    const candidate=input.value.trim();
    if(!candidate.startsWith('github_pat_')){update('Use a fine-grained GitHub token');return}
-   connect.disabled=true;try{await verify(candidate);localStorage.setItem(storageKey,candidate);token=candidate;enabled=true;input.value='';update('Connected');await sync()}catch(err){update('Connection failed: '+err.message)}finally{connect.disabled=false}
+   if(busy){update('Wait for the current sync to finish');return}
+   connect.disabled=true;try{await verify(candidate);await account.configure(candidate);generation++;clearLocal();enabled=true;input.value='';update('Connected on all devices');await sync()}catch(err){update(permissionDenied(err)?'Account connection unavailable · update Firestore rules':'Connection failed: '+err.message)}finally{connect.disabled=false}
   };
-  host.querySelector('#recipeInboxSync').onclick=()=>{if(!enabled)update('Connect your private inbox first');else if(!ready())update('Wait for Red Ridge to finish syncing');else sync()};
-  host.querySelector('#recipeInboxDisconnect').onclick=()=>{input.value='';forget()};
+  host.querySelector('#recipeInboxSync').onclick=()=>{if(!ready())update('Wait for Red Ridge to finish syncing');else sync()};
+  host.querySelector('#recipeInboxDisconnect').onclick=async()=>{if(busy){update('Wait for the current sync to finish');return}try{await account.configure('');generation++;enabled=false;clearLocal();input.value='';update('Disconnected on all devices')}catch(err){update('Could not disconnect account: '+err.message)}};
  }
  setInterval(()=>{if(!document.hidden)sync()},60000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
