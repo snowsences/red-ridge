@@ -4722,10 +4722,22 @@ main[data-tab="cars"] .section-label {
   font-size: calc(var(--cook-size) * 0.72);
   line-height: 1.35;
 }
-.cook-step-ings b,
-.cook-ing b {
-  color: var(--cook-accent);
-  font-weight: 600;
+/* Ingredient first, amount after; the amount drops to the next line whole if it won't fit. */
+.ing-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+}
+.ing-name {
+  font-weight: 700;
+  color: #f5f8fa;
+}
+.ing-amount {
+  margin-left: auto;
+  text-align: right;
+  font-weight: 400;
+  color: #b3c4ce;
 }
 .cook-ready-title {
   font-size: calc(var(--cook-size) * 1.15);
@@ -4792,6 +4804,10 @@ main[data-tab="cars"] .section-label {
 }
 .cook-check.checked .cook-box svg {
   opacity: 1;
+}
+.cook-ing {
+  flex: 1;
+  min-width: 0;
 }
 .cook-check.checked .cook-ing {
   opacity: 0.45;
@@ -5114,17 +5130,15 @@ main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child img 
 /* Name first and bold on the left; the amount is lighter and right-aligned, so the eye
    lands on the ingredient and only then moves across to how much. */
 .recipe-ingredients .recipe-ingredient-reading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 16px;
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
+  gap: 2px 16px;
   padding: 11px 0;
   line-height: 1.35;
   border-bottom: 1px solid var(--line);
 }
 .recipe-ingredients .ingredient-link {
-  grid-column: 1;
-  justify-self: start;
   display: inline;
   font-size: 17px;
   font-weight: 700;
@@ -5139,11 +5153,10 @@ main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child img 
     text-underline-offset: 3px;
   }
 }
+/* The amount moves to its own line as a whole when it doesn't fit beside the name, so neither
+   the name nor the amount gets split across two lines. */
 .recipe-ingredients .ingredient-amount {
-  grid-column: 2;
-  grid-row: 1;
-  max-width: 11em;
-  justify-self: end;
+  margin-left: auto;
   text-align: right;
   font-size: 15px;
   font-weight: 400;
@@ -5155,9 +5168,9 @@ main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child img 
   color: var(--tab);
 }
 .recipe-ingredients .ingredient-notes {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   display: block;
-  margin-top: 3px;
+  margin-top: 1px;
   font-size: 13.5px;
   line-height: 1.4;
   color: var(--muted);

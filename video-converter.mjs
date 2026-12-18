@@ -1,4 +1,4 @@
-import { escapeHTML } from "./core.mjs?v=107-ingredient-rows";
+import { escapeHTML } from "./core.mjs?v=108-cook-ingredients";
 
 const codecs = { hevc: "H.265", avc: "H.264", vp9: "VP9" };
 const bytesLabel = (bytes) =>

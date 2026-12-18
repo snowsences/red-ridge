@@ -1,16 +1,16 @@
 // Cooking Mode: one recipe step per screen, sized to read from a phone propped on the counter.
 // Tap the right side (or swipe left) for the next step, the left side for the previous one.
 // The screen is kept awake while it is open, and times in a step can start a timer.
-import { $, ask, ingredientName, recipeScales, renderDetail, toast } from "./app.js?v=107-ingredient-rows";
-import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=107-ingredient-rows";
+import { $, ask, ingredientName, recipeScales, renderDetail, toast } from "./app.js?v=108-cook-ingredients";
+import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=108-cook-ingredients";
 import {
   findDurations,
   formatClock,
   splitPlainSteps,
   stepIngredientNames,
   stripEnumerator,
-} from "./cooking-steps.mjs?v=107-ingredient-rows";
-import { sanitizeRichHTML } from "./rich-text.mjs?v=107-ingredient-rows";
+} from "./cooking-steps.mjs?v=108-cook-ingredients";
+import { sanitizeRichHTML } from "./rich-text.mjs?v=108-cook-ingredients";
 
 const SIZE_KEY = "red-ridge-cook-size",
   RESUME_KEY = "red-ridge-cooking",
@@ -295,7 +295,7 @@ export async function openCookingMode(recipe) {
     return `<div class="cook-servings" role="group" aria-label="Amount"><span>Amount</span>${[0.5, 1, 2, 3].map((m) => `<button type="button" class="cook-chip ${m === f ? "active" : ""}" data-multiply="${m}" aria-pressed="${m === f}">${m === 0.5 ? "½" : m}×</button>`).join("")}</div>`;
   };
   const ingredientRow = (item) =>
-    `<li><button type="button" class="cook-check ${checked.has(item.id) ? "checked" : ""}" data-check="${e(item.id)}" aria-pressed="${checked.has(item.id)}"><span class="cook-box">${ICON.check}</span><span class="cook-ing"><b>${e(amount(item))}</b> ${e(item.name)}${item.notes ? `<small>${e(item.notes)}</small>` : ""}</span></button></li>`;
+    `<li><button type="button" class="cook-check ${checked.has(item.id) ? "checked" : ""}" data-check="${e(item.id)}" aria-pressed="${checked.has(item.id)}"><span class="cook-box">${ICON.check}</span><span class="cook-ing"><span class="ing-line"><span class="ing-name">${e(item.name)}</span> <span class="ing-amount">${e(amount(item))}</span></span>${item.notes ? `<small>${e(item.notes)}</small>` : ""}</span></button></li>`;
   const screenHTML = (screen) => {
     if (screen.kind === "ready")
       return `<p class="cook-kicker">Get ready</p><h2 class="cook-ready-title">Gather your ingredients</h2>${base || items.length ? scaleControl() : ""}${items.length ? `<ul class="cook-checklist">${items.map(ingredientRow).join("")}</ul>` : ""}${legacyIngredients ? `<div class="cook-legacy">${recipe.richText ? sanitizeRichHTML(legacyIngredients) : linkify(legacyIngredients).replace(/\n/g, "<br>")}</div>` : ""}`;
@@ -315,7 +315,7 @@ export async function openCookingMode(recipe) {
               )
               .join(
                 "",
-              )}${screen.items.length ? `<ul class="cook-step-ings" aria-label="Ingredients in this step">${screen.items.map((item) => `<li><b>${e(amount(item))}</b> ${e(item.name)}</li>`).join("")}</ul>` : ""}</div>`
+              )}${screen.items.length ? `<ul class="cook-step-ings" aria-label="Ingredients in this step">${screen.items.map((item) => `<li class="ing-line"><span class="ing-name">${e(item.name)}</span> <span class="ing-amount">${e(amount(item))}</span></li>`).join("")}</ul>` : ""}</div>`
           : ""
       }`;
   };

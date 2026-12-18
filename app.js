@@ -1,4 +1,4 @@
-import { createNoteClipper } from "./note-clipper.mjs?v=107-ingredient-rows";
+import { createNoteClipper } from "./note-clipper.mjs?v=108-cook-ingredients";
 import {
   DEFAULT_CONFIG,
   PALETTES,
@@ -20,8 +20,8 @@ import {
   odometerHistory,
   snoozedTodoDate,
   shiftDate,
-} from "./core.mjs?v=107-ingredient-rows";
-import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=107-ingredient-rows";
+} from "./core.mjs?v=108-cook-ingredients";
+import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=108-cook-ingredients";
 import {
   carCover,
   carGallery,
@@ -30,9 +30,9 @@ import {
   editOdometer,
   maintenanceHistoryLabel,
   odometerMarkup,
-} from "./cars.mjs?v=107-ingredient-rows";
-import { noteCardColor, recipeCardColor } from "./colors.mjs?v=107-ingredient-rows";
-import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=107-ingredient-rows";
+} from "./cars.mjs?v=108-cook-ingredients";
+import { noteCardColor, recipeCardColor } from "./colors.mjs?v=108-cook-ingredients";
+import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=108-cook-ingredients";
 import {
   bindNoteHubActions,
   hubArray,
@@ -40,17 +40,17 @@ import {
   hubViewState,
   openNoteCreator,
   renderNoteHub,
-} from "./note-hubs.mjs?v=107-ingredient-rows";
-import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=107-ingredient-rows";
-import { showPhoto } from "./photo-viewer.mjs?v=107-ingredient-rows";
-import { shareRecipeCard } from "./recipe-share.mjs?v=107-ingredient-rows";
+} from "./note-hubs.mjs?v=108-cook-ingredients";
+import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=108-cook-ingredients";
+import { showPhoto } from "./photo-viewer.mjs?v=108-cook-ingredients";
+import { shareRecipeCard } from "./recipe-share.mjs?v=108-cook-ingredients";
 import {
   bindRichEditors,
   linkifyRichHTML,
   plainRichText,
   sanitizeRichHTML,
-} from "./rich-text.mjs?v=107-ingredient-rows";
-import { renderSettings } from "./settings.mjs?v=107-ingredient-rows";
+} from "./rich-text.mjs?v=108-cook-ingredients";
+import { renderSettings } from "./settings.mjs?v=108-cook-ingredients";
 import {
   bindTodoPullClear,
   cancelSchedule,
@@ -62,8 +62,8 @@ import {
   setTodoDone,
   shortTodoDate,
   updateTodoBadge,
-} from "./todos.mjs?v=107-ingredient-rows";
-const APP_BUILD = "107-ingredient-rows";
+} from "./todos.mjs?v=108-cook-ingredients";
+const APP_BUILD = "108-cook-ingredients";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 function settleCachedPhotos(root) {
@@ -654,7 +654,7 @@ async function initCloud() {
   if (cloudPromise) return cloudPromise;
   cloudPromise = (async () => {
     try {
-      const { connect } = await import("./cloud.js?v=107-ingredient-rows");
+      const { connect } = await import("./cloud.js?v=108-cook-ingredients");
       const config = DEFAULT_CONFIG;
       cloud = await connect(config, trusted, {
         auth(u) {
@@ -3317,8 +3317,8 @@ function loadMediaTools() {
   host.inert = true;
   host.setAttribute("aria-busy", "true");
   mediaToolsPromise = Promise.all([
-    import("./image-resizer.mjs?v=107-ingredient-rows"),
-    import("./video-converter.mjs?v=107-ingredient-rows"),
+    import("./image-resizer.mjs?v=108-cook-ingredients"),
+    import("./video-converter.mjs?v=108-cook-ingredients"),
   ])
     .then(([{ setupImageResizer }, { setupVideoConverter }]) => {
       setupImageResizer($("#image-tools"));

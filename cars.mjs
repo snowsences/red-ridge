@@ -11,8 +11,8 @@ import {
   save,
   title,
   toast,
-} from "./app.js?v=107-ingredient-rows";
-import { escapeHTML as e, localDate, odometerHistory } from "./core.mjs?v=107-ingredient-rows";
+} from "./app.js?v=108-cook-ingredients";
+import { escapeHTML as e, localDate, odometerHistory } from "./core.mjs?v=108-cook-ingredients";
 function maintenanceHistoryLabel(item) {
   const completed = item.completedDate || item.completedAt?.slice(0, 10),
     scheduled = item.scheduledDate;

@@ -6,8 +6,8 @@ import {
   recipeCategory,
   recipeCover,
   toast,
-} from "./app.js?v=107-ingredient-rows";
-import { sanitizeRichHTML } from "./rich-text.mjs?v=107-ingredient-rows";
+} from "./app.js?v=108-cook-ingredients";
+import { sanitizeRichHTML } from "./rich-text.mjs?v=108-cook-ingredients";
 // Flattens sanitized rich HTML into an array of plain lines, one per block/list item, with a
 // bullet or number prefix for list items, since canvas can only draw plain wrapped text.
 // A blank '' entry marks a paragraph gap (an extra Enter to separate paragraphs); callers draw
