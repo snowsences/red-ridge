@@ -1,975 +1,3384 @@
-import {setupImageResizer} from './image-resizer.mjs?v=93-watermark';
-import {setupVideoConverter} from './video-converter.mjs?v=94-video-tools';
-import {createNoteClipper} from './note-clipper.mjs?v=91-note-clipper';
-import {DEFAULT_CONFIG,PALETTES,escapeHTML as e,linkify,validateBackup,localDate,firstTodoLink,recurringTodos,monthlyDate,equalValue,splitOperations,photoContainers,legacyPhotoIds,stablePackingId,completeReminderRecords,validateRecordLimits,scaleIngredientAmount,odometerHistory,snoozedTodoDate,shiftDate} from './core.mjs?v=100-video-quality';
-import {createRecipeInbox,validatePhotoUrl} from './recipe-inbox.mjs?v=104-account-inbox';
-const APP_BUILD='104-account-inbox';
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-function settleCachedPhotos(root){requestAnimationFrame(()=>root.querySelectorAll('img').forEach(image=>{if(image.complete&&image.naturalWidth&&!image.classList.contains('photo-load-settled'))settlePhotoLoad({target:image,type:'load'})}))}
-function photoErrorAction(image){const parent=image.parentElement;if(!parent||parent.querySelector(':scope > .photo-error-retry'))return;parent.classList.add('photo-error-host');const retry=document.createElement('span');retry.className='photo-error-retry';retry.tabIndex=0;retry.setAttribute('role','button');retry.textContent='Photo failed · Retry';const reload=event=>{event.preventDefault();event.stopPropagation();retry.remove();image.classList.remove('photo-load-settled','photo-load-error');const source=image.currentSrc||image.src;image.removeAttribute('src');requestAnimationFrame(()=>{image.src=source})};retry.addEventListener('click',reload);retry.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();reload(event)}});parent.append(retry)}
-function settlePhotoLoad(event){const image=event.target;if(!(image instanceof HTMLImageElement))return;if(event instanceof Event&&event.type==='load'&&!image.classList.contains('photo-load-settled')&&!reducedMotion()&&!inViewTransition())image.animate?.([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'});image.classList.add('photo-load-settled');image.classList.toggle('photo-load-error',event.type==='error');if(event.type==='error')photoErrorAction(image);else{image.parentElement?.querySelector(':scope > .photo-error-retry')?.remove();image.parentElement?.classList.remove('photo-error-host')}}
-for(const eventName of ['load','error'])document.addEventListener(eventName,settlePhotoLoad,true);
-queueMicrotask(()=>document.querySelectorAll('img').forEach(image=>{if(image.complete)settlePhotoLoad({target:image,type:image.naturalWidth?'load':'error'})}));
-const icons={recipes:'<path d="M4 19V5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1 0-4h13M8 7h7M8 11h5"/>',notes:'<path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/>',cars:'<path d="m4 10 2-6h12l2 6M3 10h18v8H3zM5 18v3M19 18v3M6 14h2M16 14h2"/>',todos:'<path d="m3 6 2 2 4-4M12 6h9M3 13l2 2 4-4M12 13h9M12 20h9M4 20h3"/>',settings:'<path d="M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6"/>',check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',trash:'<path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6M10 11v6M14 11v6"/>',web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>'};
-const icon=n=>`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n]}</svg>`;
-const NAV_ICONS={recipes:{viewBox:'0 0 22 22',outline:'<path d="M15.4 22C13.5667 22 12.0083 21.3583 10.725 20.075C9.44167 18.7917 8.8 17.2333 8.8 15.4C8.8 13.5667 9.44167 12.0083 10.725 10.725C12.0083 9.44167 13.5667 8.8 15.4 8.8C17.2333 8.8 18.7917 9.44167 20.075 10.725C21.3583 12.0083 22 13.5667 22 15.4C22 17.2333 21.3583 18.7917 20.075 20.075C18.7917 21.3583 17.2333 22 15.4 22ZM15.4 19.8C16.61 19.8 17.6458 19.3692 18.5075 18.5075C19.3692 17.6458 19.8 16.61 19.8 15.4C19.8 14.19 19.3692 13.1542 18.5075 12.2925C17.6458 11.4308 16.61 11 15.4 11C14.19 11 13.1542 11.4308 12.2925 12.2925C11.4308 13.1542 11 14.19 11 15.4C11 16.61 11.4308 17.6458 12.2925 18.5075C13.1542 19.3692 14.19 19.8 15.4 19.8ZM2.2 19.8C1.595 19.8 1.07727 19.5848 0.6468 19.1543C0.216333 18.7238 0.000733333 18.2057 0 17.6V9.24C0 9.09333 0.0139335 8.94667 0.0418001 8.8C0.0696668 8.65333 0.110733 8.50667 0.165 8.36L2.365 3.3H2.2C1.88833 3.3 1.62727 3.1944 1.4168 2.9832C1.20633 2.772 1.10073 2.51093 1.1 2.2V1.1C1.1 0.788333 1.2056 0.527267 1.4168 0.3168C1.628 0.106333 1.88907 0.000733333 2.2 0H9.9C10.2117 0 10.4731 0.1056 10.6843 0.3168C10.8955 0.528 11.0007 0.789067 11 1.1V2.2C11 2.51167 10.8944 2.7731 10.6832 2.9843C10.472 3.1955 10.2109 3.30073 9.9 3.3H9.735L11.55 7.48C11.2017 7.66333 10.8717 7.85583 10.56 8.0575C10.2483 8.25917 9.955 8.48833 9.68 8.745L7.37 3.3H4.73L2.2 9.24V17.6H6.875C6.96667 17.985 7.09023 18.3656 7.2457 18.7418C7.40117 19.118 7.58927 19.4707 7.81 19.8H2.2ZM15.4 7.7C14.63 7.7 13.9792 7.43417 13.4475 6.9025C12.9158 6.37083 12.65 5.72 12.65 4.95C12.65 4.18 12.9158 3.52917 13.4475 2.9975C13.9792 2.46583 14.63 2.2 15.4 2.2V7.7ZM15.4 7.7C15.4 6.93 15.6658 6.27917 16.1975 5.7475C16.7292 5.21583 17.38 4.95 18.15 4.95C18.92 4.95 19.5708 5.21583 20.1025 5.7475C20.6342 6.27917 20.9 6.93 20.9 7.7H15.4Z"/>',filled:'<path d="M2.2 19.8C1.595 19.8 1.07727 19.5848 0.6468 19.1543C0.216333 18.7238 0.000733333 18.2057 0 17.6V9.24C0 9.09333 0.0139335 8.94667 0.0418001 8.8C0.0696668 8.65333 0.110733 8.50667 0.165 8.36L2.365 3.3H2.2C1.88833 3.3 1.62727 3.1944 1.4168 2.9832C1.20633 2.772 1.10073 2.51093 1.1 2.2V1.1C1.1 0.788333 1.2056 0.527267 1.4168 0.3168C1.628 0.106333 1.88907 0.000733333 2.2 0H9.9C10.2117 0 10.4731 0.1056 10.6843 0.3168C10.8955 0.528 11.0007 0.789067 11 1.1V2.2C11 2.51167 10.8944 2.7731 10.6832 2.9843C10.472 3.1955 10.2109 3.30073 9.9 3.3H9.735L11.55 7.48C10.065 8.25 8.86417 9.32727 7.9475 10.7118C7.03083 12.0963 6.5725 13.6499 6.5725 15.3725C6.5725 16.1058 6.67333 16.8714 6.875 17.6693C7.07667 18.4672 7.38833 19.1774 7.81 19.8H2.2ZM15.4 22C13.5667 22 12.0083 21.3583 10.725 20.075C9.44167 18.7917 8.8 17.2333 8.8 15.4C8.8 13.5667 9.44167 12.0083 10.725 10.725C12.0083 9.44167 13.5667 8.8 15.4 8.8C17.2333 8.8 18.7917 9.44167 20.075 10.725C21.3583 12.0083 22 13.5667 22 15.4C22 17.2333 21.3583 18.7917 20.075 20.075C18.7917 21.3583 17.2333 22 15.4 22ZM15.4 7.7C14.63 7.7 13.9792 7.43417 13.4475 6.9025C12.9158 6.37083 12.65 5.72 12.65 4.95C12.65 4.18 12.9158 3.52917 13.4475 2.9975C13.9792 2.46583 14.63 2.2 15.4 2.2V7.7ZM15.4 7.7C15.4 6.93 15.6658 6.27917 16.1975 5.7475C16.7292 5.21583 17.38 4.95 18.15 4.95C18.92 4.95 19.5708 5.21583 20.1025 5.7475C20.6342 6.27917 20.9 6.93 20.9 7.7H15.4Z"/>'},notes:{viewBox:'0 0 20 20',outline:'<path d="M2.85714 2.14286C2.46429 2.14286 2.14286 2.46429 2.14286 2.85714V17.1429C2.14286 17.5357 2.46429 17.8571 2.85714 17.8571H12.8571V14.2857C12.8571 13.4955 13.4955 12.8571 14.2857 12.8571H17.8571V2.85714C17.8571 2.46429 17.5357 2.14286 17.1429 2.14286H2.85714ZM2.85714 20C1.28125 20 0 18.7187 0 17.1429V2.85714C0 1.28125 1.28125 0 2.85714 0H17.1429C18.7187 0 20 1.28125 20 2.85714V13.1027C20 13.8616 19.7009 14.5893 19.1652 15.125L15.125 19.1652C14.5893 19.7009 13.8616 20 13.1027 20H2.85714Z"/>',filled:'<path d="M2.85714 0C1.28125 0 0 1.28125 0 2.85714V17.1429C0 18.7187 1.28125 20 2.85714 20H12.8571V15C12.8571 13.817 13.817 12.8571 15 12.8571H20V2.85714C20 1.28125 18.7187 0 17.1429 0H2.85714ZM20 14.2857H15C14.6071 14.2857 14.2857 14.6071 14.2857 15V20L20 14.2857Z"/>'},cars:{viewBox:'0 0 21 18',outline:'<path d="M1.90909 14.2581H19.0909V8.19783H1.90909V14.2581ZM16.574 10.6934C16.5263 10.6936 16.4873 10.7333 16.4873 10.7824C16.4873 10.8315 16.5263 10.8712 16.574 10.8714C16.622 10.8714 16.6607 10.8316 16.6607 10.7824C16.6607 10.7456 16.6395 10.7137 16.6085 10.7001L16.574 10.6934ZM4.50519 10.7479C4.49642 10.7266 4.48028 10.7091 4.45952 10.7001L4.42596 10.6934C4.37803 10.6934 4.33927 10.7332 4.33927 10.7824L4.34579 10.8168C4.35893 10.8489 4.38996 10.8714 4.42596 10.8714C4.46178 10.8713 4.49207 10.8488 4.50519 10.8168L4.51265 10.7824L4.50519 10.7479ZM5.13627 1.96043C4.50927 1.96057 4.04166 2.30883 3.88064 2.69464L2.40221 6.2374H18.5978L17.1194 2.69464C16.9583 2.30882 16.4907 1.96057 15.8637 1.96043H5.13627ZM6.24836 10.7824C6.24836 11.8158 5.43224 12.6536 4.42596 12.6538C3.48247 12.6538 2.70626 11.9174 2.61288 10.9738L2.60356 10.7824L2.61288 10.5909C2.70626 9.64738 3.48247 8.91098 4.42596 8.91098L4.61239 8.92055C5.5311 9.01658 6.24836 9.81363 6.24836 10.7824ZM18.3964 10.7824C18.3964 11.8159 17.5805 12.6538 16.574 12.6538C15.5678 12.6536 14.7516 11.8158 14.7516 10.7824C14.7516 9.749 15.5678 8.91116 16.574 8.91098C17.5805 8.91098 18.3964 9.74888 18.3964 10.7824ZM21 17.0198C21 17.5611 20.5726 18 20.0455 18H18.3097C17.7826 17.9999 17.3552 17.5611 17.3552 17.0198V16.2186H3.6448V17.0198C3.6448 17.5611 3.21736 17.9999 2.69025 18H0.954545C0.427365 18 0 17.5611 0 17.0198V7.21761C4.58171e-05 7.08498 0.0264891 6.95376 0.0773704 6.83184L2.12629 1.92214C2.63235 0.709882 3.86436 0.000138821 5.13627 0H15.8637C17.1356 0.000138144 18.3677 0.709882 18.8737 1.92214L20.9226 6.83184C20.9735 6.95376 21 7.08498 21 7.21761V17.0198Z"/>',filled:'<path d="M20.9825 7.01887C20.97 6.95937 20.9517 6.90132 20.9278 6.84562L18.8617 1.88662C18.3854 0.740812 17.2266 0 15.908 0H5.09196C3.77454 0 2.61462 0.740812 2.13884 1.88662L0.0705546 6.84562C0.0235189 6.95748 -0.000500285 7.07813 7.89848e-06 7.2V17.1C7.89848e-06 17.3387 0.0921952 17.5676 0.256289 17.7364C0.420384 17.9052 0.642943 18 0.875007 18H2.62501C2.85707 18 3.07963 17.9052 3.24372 17.7364C3.40782 17.5676 3.50001 17.3387 3.50001 17.1V16.2H17.5V17.1C17.5 17.3387 17.5922 17.5676 17.7563 17.7364C17.9204 17.9052 18.1429 18 18.375 18H20.125C20.3571 18 20.5796 17.9052 20.7437 17.7364C20.9078 17.5676 21 17.3387 21 17.1V7.2C21.0001 7.13917 20.9943 7.07849 20.9825 7.01887ZM4.37501 12.6C4.02889 12.6 3.69054 12.4944 3.40276 12.2966C3.11497 12.0989 2.89067 11.8177 2.75822 11.4888C2.62576 11.1599 2.59111 10.798 2.65863 10.4488C2.72616 10.0997 2.89283 9.77894 3.13757 9.52721C3.38231 9.27547 3.69413 9.10404 4.0336 9.03459C4.37306 8.96513 4.72493 9.00078 5.0447 9.13702C5.36447 9.27325 5.63778 9.50396 5.83008 9.79997C6.02237 10.096 6.125 10.444 6.125 10.8C6.125 11.2774 5.94063 11.7352 5.61244 12.0728C5.28425 12.4104 4.83913 12.6 4.37501 12.6ZM16.625 12.6C16.2789 12.6 15.9405 12.4944 15.6528 12.2966C15.365 12.0989 15.1407 11.8177 15.0082 11.4888C14.8758 11.1599 14.8411 10.798 14.9086 10.4488C14.9762 10.0997 15.1428 9.77894 15.3876 9.52721C15.6323 9.27547 15.9441 9.10404 16.2836 9.03459C16.6231 8.96513 16.9749 9.00078 17.2947 9.13702C17.6145 9.27325 17.8878 9.50396 18.0801 9.79997C18.2724 10.096 18.375 10.444 18.375 10.8C18.375 11.2774 18.1906 11.7352 17.8624 12.0728C17.5342 12.4104 17.0891 12.6 16.625 12.6ZM2.20173 6.3L3.74555 2.59594C3.94352 2.12006 4.48438 1.8 5.09196 1.8H15.908C16.5151 1.8 17.0565 2.12006 17.2545 2.59594L18.7983 6.3H2.20173Z"/>'},todos:{viewBox:'0 0 22 22',outline:'<path d="M14.2227 7.72266C14.6522 7.29314 15.3478 7.2931 15.7773 7.72266C16.2069 8.15221 16.2069 8.84777 15.7773 9.27734L10.2773 14.7773C9.84777 15.2069 9.15223 15.2069 8.72266 14.7773L5.72266 11.7773C5.29308 11.3478 5.29308 10.6522 5.72266 10.2227C6.15224 9.79314 6.84779 9.7931 7.27734 10.2227L9.5 12.4453L14.2227 7.72266Z"/><path fill-rule="evenodd" clip-rule="evenodd" d="M11 0C17.0751 0 22 4.92487 22 11C22 17.0751 17.0751 22 11 22C4.92487 22 0 17.0751 0 11C0 4.92487 4.92487 0 11 0ZM11 2.2002C6.13989 2.2002 2.2002 6.13989 2.2002 11C2.2002 15.8601 6.13989 19.7998 11 19.7998C15.8601 19.7998 19.7998 15.8601 19.7998 11C19.7998 6.13989 15.8601 2.2002 11 2.2002Z"/>',filled:'<path fill-rule="evenodd" clip-rule="evenodd" d="M10.9994 0C13.9167 0 16.7148 1.15889 18.7777 3.22168C20.8406 5.28458 21.9994 8.08262 21.9994 11C21.9994 13.1756 21.3546 15.3024 20.1459 17.1113C18.9372 18.9202 17.2193 20.3305 15.2093 21.1631C13.1994 21.9956 10.9876 22.2134 8.85388 21.7891C6.72023 21.3647 4.76037 20.3165 3.22204 18.7783C1.68367 17.2399 0.635738 15.2793 0.2113 13.1455C-0.213023 11.0118 0.00476873 8.79989 0.837277 6.79004C1.66984 4.7803 3.07932 3.06212 4.88806 1.85352C6.6969 0.644885 8.82391 6.89987e-05 10.9994 0ZM15.7767 7.72266C15.3471 7.29323 14.6516 7.29313 14.222 7.72266L9.49939 12.4453L7.27673 10.2227C6.84714 9.79323 6.15157 9.79313 5.72204 10.2227C5.29263 10.6522 5.29265 11.3478 5.72204 11.7773L8.72204 14.7773C9.15158 15.2069 9.84715 15.2068 10.2767 14.7773L15.7767 9.27734C16.2063 8.84777 16.2063 8.15223 15.7767 7.72266Z"/>'},settings:{viewBox:'0 0 20 22',outline:'<path d="M10.0106 6.5956C7.66666 6.5956 5.76817 8.56657 5.76817 11C5.76817 13.4334 7.66666 15.4044 10.0106 15.4044C12.3546 15.4044 14.253 13.4334 14.253 11C14.253 8.56657 12.3546 6.5956 10.0106 6.5956ZM10.0106 13.2022C8.86515 13.2022 7.88939 12.1892 7.88939 11C7.88939 9.81081 8.86515 8.7978 10.0106 8.7978C11.1561 8.7978 12.1318 9.81081 12.1318 11C12.1318 12.1892 11.1561 13.2022 10.0106 13.2022Z"/><path d="M18.9409 12.5415L18.4 12.2222C18.4531 11.8148 18.4849 11.4074 18.4849 11C18.4849 10.5926 18.4531 10.1852 18.4 9.77778L18.9409 9.45846C19.9591 8.85285 20.2985 7.4985 19.7152 6.45245L18.6546 4.54755C18.3717 4.04407 17.9087 3.67705 17.3663 3.52649C16.824 3.37592 16.2463 3.45401 15.7591 3.74374L15.197 4.08509C14.5818 3.57858 13.903 3.17117 13.1818 2.86286V2.2022C13.1818 0.990991 12.2273 0 11.0606 0H8.93939C7.77272 0 6.81817 0.990991 6.81817 2.2022V2.86286C6.10756 3.17117 5.42877 3.58959 4.80301 4.08509L4.24089 3.74374C3.2227 3.13814 1.92876 3.5015 1.34542 4.54755L0.284813 6.45245C-0.298522 7.50951 0.051479 8.85285 1.05906 9.45846L1.59997 9.77778C1.54694 10.1852 1.51512 10.5926 1.51512 11C1.51512 11.4074 1.54694 11.8148 1.59997 12.2222L1.05906 12.5415C0.0408729 13.1471 -0.298522 14.5015 0.284813 15.5475L1.34542 17.4525C1.92876 18.4985 3.2227 18.8619 4.24089 18.2563L4.80301 17.9149C5.41817 18.4214 6.09696 18.8288 6.81817 19.1371V19.7978C6.81817 21.009 7.77272 22 8.93939 22H11.0606C12.2273 22 13.1818 21.009 13.1818 19.7978V19.1371C13.9007 18.8199 14.5778 18.4092 15.197 17.9149L15.7591 18.2563C16.7667 18.8619 18.0712 18.4985 18.6546 17.4525L19.7152 15.5475C20.2985 14.4905 19.9485 13.1471 18.9409 12.5415ZM16.194 9.48048C16.3106 9.97598 16.3743 10.4935 16.3743 11C16.3743 11.5065 16.3106 12.013 16.194 12.5195C16.1377 12.7518 16.1559 12.9968 16.2459 13.2174C16.3358 13.4379 16.4926 13.622 16.6924 13.7417L17.8803 14.4575L16.8197 16.3624L15.6106 15.6356C15.2076 15.3934 14.6879 15.4595 14.3485 15.7898C13.6273 16.5055 12.747 17.034 11.8242 17.3313C11.3788 17.4745 11.0712 17.9039 11.0712 18.3884V19.8198H8.95V18.3884C8.95 17.9039 8.64242 17.4745 8.19696 17.3313C7.26363 17.034 6.39393 16.5055 5.67271 15.7898C5.50695 15.6259 5.29496 15.5214 5.06782 15.4916C4.84068 15.4619 4.61035 15.5085 4.41059 15.6246L3.20149 16.3514L2.14088 14.4464L3.32876 13.7307C3.7424 13.4885 3.94392 12.982 3.82725 12.5085C3.71058 12.013 3.64695 11.4955 3.64695 10.989C3.64695 10.4825 3.71058 9.96496 3.82725 9.46947C3.88351 9.23718 3.86528 8.99218 3.77533 8.77162C3.68537 8.55106 3.52859 8.36696 3.32876 8.24725L2.14088 7.53153L3.20149 5.62663L4.41059 6.35335C4.81362 6.5956 5.33332 6.52953 5.67271 6.1992C6.39393 5.48348 7.27423 4.95495 8.19696 4.65766C8.64242 4.51451 8.95 4.08509 8.95 3.6006V2.16917H11.0712V3.6006C11.0712 4.08509 11.3788 4.51451 11.8242 4.65766C12.7576 4.95495 13.6273 5.48348 14.3485 6.1992C14.6879 6.54054 15.2076 6.5956 15.6106 6.35335L16.8197 5.62663L17.8803 7.53153L16.6924 8.24725C16.2788 8.48949 16.0773 8.996 16.194 9.46947V9.48048Z"/>',filled:'<path d="M19.7152 6.45245L18.6546 4.54755C18.5154 4.29726 18.3301 4.07791 18.1092 3.90203C17.8884 3.72615 17.6363 3.59719 17.3673 3.52254C17.0984 3.44789 16.818 3.429 16.542 3.46696C16.2661 3.50491 16 3.59897 15.7591 3.74374L15.197 4.08509C14.5818 3.57858 13.903 3.17117 13.1818 2.86286V2.2022C13.1818 0.990991 12.2273 0 11.0606 0H8.93939C7.77272 0 6.81817 0.990991 6.81817 2.2022V2.86286C6.10756 3.17117 5.42877 3.58959 4.80301 4.08509L4.24089 3.74374C3.2227 3.13814 1.92876 3.5015 1.34542 4.54755L0.284813 6.45245C-0.298522 7.50951 0.051479 8.85285 1.05906 9.45846L1.58936 9.77778C1.53633 10.1852 1.50451 10.5926 1.50451 11C1.50451 11.4074 1.53633 11.8148 1.58936 12.2222L1.05906 12.5415C0.0408729 13.1471 -0.298522 14.5015 0.284813 15.5475L1.34542 17.4525C1.92876 18.4985 3.23331 18.8619 4.24089 18.2563L4.80301 17.9149C5.41817 18.4214 6.09696 18.8288 6.81817 19.1371V19.7978C6.81817 21.009 7.77272 22 8.93939 22H11.0606C12.2273 22 13.1818 21.009 13.1818 19.7978V19.1371C13.9007 18.8199 14.5778 18.4092 15.197 17.9149L15.7591 18.2563C16.7773 18.8619 18.0712 18.4985 18.6546 17.4525L19.7152 15.5475C20.2985 14.4905 19.9485 13.1471 18.9409 12.5415L18.4106 12.2222C18.4637 11.8148 18.4955 11.4074 18.4955 11C18.4955 10.5926 18.4637 10.1852 18.4106 9.77778L18.9409 9.45846C19.9591 8.85285 20.2985 7.4985 19.7152 6.45245ZM10 15.4154C7.65605 15.4154 5.75756 13.4444 5.75756 11.011C5.75756 8.57758 7.65605 6.60661 10 6.60661C12.3439 6.60661 14.2424 8.57758 14.2424 11.011C14.2424 13.4444 12.3439 15.4154 10 15.4154Z"/>'}};
+import { createNoteClipper } from "./note-clipper.mjs?v=105-dev";
+import {
+  DEFAULT_CONFIG,
+  PALETTES,
+  escapeHTML as e,
+  linkify,
+  validateBackup,
+  localDate,
+  firstTodoLink,
+  recurringTodos,
+  monthlyDate,
+  equalValue,
+  splitOperations,
+  photoContainers,
+  legacyPhotoIds,
+  stablePackingId,
+  completeReminderRecords,
+  validateRecordLimits,
+  scaleIngredientAmount,
+  odometerHistory,
+  snoozedTodoDate,
+  shiftDate,
+} from "./core.mjs?v=105-dev";
+import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=105-dev";
+import {
+  carCover,
+  carGallery,
+  carHero,
+  carOwnership,
+  editOdometer,
+  maintenanceHistoryLabel,
+  odometerMarkup,
+} from "./cars.mjs?v=105-dev";
+import { noteCardColor, recipeCardColor } from "./colors.mjs?v=105-dev";
+import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=105-dev";
+import {
+  bindNoteHubActions,
+  hubArray,
+  hubState,
+  hubViewState,
+  openNoteCreator,
+  renderNoteHub,
+} from "./note-hubs.mjs?v=105-dev";
+import { showPhoto } from "./photo-viewer.mjs?v=105-dev";
+import { shareRecipeCard } from "./recipe-share.mjs?v=105-dev";
+import { bindRichEditors, linkifyRichHTML, plainRichText, sanitizeRichHTML } from "./rich-text.mjs?v=105-dev";
+import { renderSettings } from "./settings.mjs?v=105-dev";
+import {
+  bindTodoPullClear,
+  cancelSchedule,
+  completeCarReminder,
+  formatTodoDateInput,
+  parseTodoDate,
+  removeTodo,
+  renderTodos,
+  setTodoDone,
+  shortTodoDate,
+  updateTodoBadge,
+} from "./todos.mjs?v=105-dev";
+const APP_BUILD = "105-dev";
+const $ = (s) => document.querySelector(s),
+  $$ = (s) => [...document.querySelectorAll(s)];
+function settleCachedPhotos(root) {
+  requestAnimationFrame(() =>
+    root.querySelectorAll("img").forEach((image) => {
+      if (image.complete && image.naturalWidth && !image.classList.contains("photo-load-settled"))
+        settlePhotoLoad({ target: image, type: "load" });
+    }),
+  );
+}
+function photoErrorAction(image) {
+  const parent = image.parentElement;
+  if (!parent || parent.querySelector(":scope > .photo-error-retry")) return;
+  parent.classList.add("photo-error-host");
+  const retry = document.createElement("span");
+  retry.className = "photo-error-retry";
+  retry.tabIndex = 0;
+  retry.setAttribute("role", "button");
+  retry.textContent = "Photo failed · Retry";
+  const reload = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    retry.remove();
+    image.classList.remove("photo-load-settled", "photo-load-error");
+    const source = image.currentSrc || image.src;
+    image.removeAttribute("src");
+    requestAnimationFrame(() => {
+      image.src = source;
+    });
+  };
+  retry.addEventListener("click", reload);
+  retry.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      reload(event);
+    }
+  });
+  parent.append(retry);
+}
+function settlePhotoLoad(event) {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement)) return;
+  if (
+    event instanceof Event &&
+    event.type === "load" &&
+    !image.classList.contains("photo-load-settled") &&
+    !reducedMotion() &&
+    !inViewTransition()
+  )
+    image.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+  image.classList.add("photo-load-settled");
+  image.classList.toggle("photo-load-error", event.type === "error");
+  if (event.type === "error") photoErrorAction(image);
+  else {
+    image.parentElement?.querySelector(":scope > .photo-error-retry")?.remove();
+    image.parentElement?.classList.remove("photo-error-host");
+  }
+}
+for (const eventName of ["load", "error"]) document.addEventListener(eventName, settlePhotoLoad, true);
+queueMicrotask(() =>
+  document.querySelectorAll("img").forEach((image) => {
+    if (image.complete) settlePhotoLoad({ target: image, type: image.naturalWidth ? "load" : "error" });
+  }),
+);
 // Nav-bar tabs use their own filled/outline SVG pair, shown or hidden purely by CSS off
 // the button's existing .active class, so switching tabs never needs to touch this markup.
-NAV_ICONS.tools={viewBox:'0 0 24 24',outline:'<path d="M14 4h6v6m0-6-6 6m-4 10H4v-6m0 6 6-6M4 9V6a2 2 0 0 1 2-2h3m6 16h3a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',filled:'<path d="M14 3h7v7h-2V6.4l-5 5L12.6 10l5-5H14V3ZM3 14h2v3.6l5-5 1.4 1.4-5 5H10v2H3v-7ZM3 9V6a3 3 0 0 1 3-3h3v2H6a1 1 0 0 0-1 1v3H3Zm16 6h2v3a3 3 0 0 1-3 3h-3v-2h3a1 1 0 0 0 1-1v-3Z"/>'};
-function navIcon(name){const set=NAV_ICONS[name];return `<span class="nav-icon"><svg viewBox="${set.viewBox}" class="nav-icon-outline" aria-hidden="true">${set.outline}</svg><svg viewBox="${set.viewBox}" class="nav-icon-filled" aria-hidden="true">${set.filled}</svg></span>`}
-const pinIcon='<svg class="pin-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.0472.3346a1.116 1.116 0 0 0-1.8564.3571L8.5833 4.4409a3.879 3.879 0 0 0-3.8493.9772L3.4947 6.6557a.685.685 0 0 0 0 .9681l1.9561 1.9572L.2089 14.8225a.685.685 0 1 0 .9689.9682l5.242-5.2416 1.9552 1.9564a.685.685 0 0 0 .968 0l1.2402-1.2385a3.879 3.879 0 0 0 .9763-3.8514l3.7488-1.6075a1.116 1.116 0 0 0 .358-1.8558L12.0472.3346Z" fill="currentColor"/></svg>';
-const titles={recipes:'Food',notes:'Notes',cars:'Cars',todos:'To-Dos',tools:'Tools',settings:'Settings'};
-const RECIPE_CATEGORIES=['Meals','Baked Goods','Desserts','Sides','Sauces'];
-const recipeCategory=recipe=>RECIPE_CATEGORIES.includes(recipe?.category)?recipe.category:'Meals';
-const noteCategory=note=>String(note?.category||'General').trim()||'General';
-const noteUpdatedAt=note=>String(note?.updatedAt||note?.createdAt||note?.date||'');
-const noteUpdatedLabel=note=>{const stamp=noteUpdatedAt(note),date=/^\d{4}-\d{2}-\d{2}/.exec(stamp)?.[0];return date?`Last updated ${dateLabel(date)}`:'Last updated date unavailable'};
-const NOTE_HUBS={
- homeManual:{id:'note_hub_home_manual',title:"Home Owner's Manual",category:'Home',description:'Rooms, appliances, systems, contacts, warranties, and maintenance.'},
- packing:{id:'note_hub_packing',title:'Packing List',category:'Travel',description:'One packing list you can check off and reset between trips.'},
- photography:{id:'note_hub_photography',title:'Photography Reference',category:'Photography',description:'Camera setups, quick settings, field notes, and example photos.'}
+NAV_ICONS.tools = {
+  viewBox: "0 0 24 24",
+  outline:
+    '<path d="M14 4h6v6m0-6-6 6m-4 10H4v-6m0 6 6-6M4 9V6a2 2 0 0 1 2-2h3m6 16h3a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  filled:
+    '<path d="M14 3h7v7h-2V6.4l-5 5L12.6 10l5-5H14V3ZM3 14h2v3.6l5-5 1.4 1.4-5 5H10v2H3v-7ZM3 9V6a3 3 0 0 1 3-3h3v2H6a1 1 0 0 0-1 1v3H3Zm16 6h2v3a3 3 0 0 1-3 3h-3v-2h3a1 1 0 0 0 1-1v-3Z"/>',
 };
-const NOTE_HUB_KINDS=new Set(Object.keys(NOTE_HUBS));
-const noteKind=note=>NOTE_HUB_KINDS.has(note?.noteKind)?note.noteKind:'standard';
-const noteHubDefinition=note=>NOTE_HUBS[noteKind(note)]||null;
-const isNoteHub=note=>note?.type==='note'&&noteKind(note)!=='standard';
-const noteTypeLabel=note=>noteKind(note)==='standard'?'Note':({homeManual:"Home Owner's Manual",packing:'Packing Lists',photography:'Photography Reference'})[noteKind(note)];
-const hubViewState=new Map();
-function flattenHubText(value,output=[]){if(typeof value==='string')output.push(plainRichText(value,/<[a-z][\s\S]*>/i.test(value)));else if(Array.isArray(value))value.forEach(item=>flattenHubText(item,output));else if(value&&typeof value==='object')for(const [key,item]of Object.entries(value))if(!['photos','publicId','url'].includes(key))flattenHubText(item,output);return output}
-function noteSearchText(note){return isNoteHub(note)?[note.title,note.category,noteTypeLabel(note),...flattenHubText(note)].join('\n'):[note.title,plainRichText(note.body,note.richText)].join('\n')}
-function missingNoteHubs(){return Object.entries(NOTE_HUBS).filter(([kind,definition])=>!records.some(record=>record.id===definition.id&&record.type==='note'&&!record.deleted&&noteKind(record)===kind))}
-function noteCategories(){const categories=new Map();for(const note of listType('note')){const category=noteCategory(note),key=category.toLocaleLowerCase();if(!categories.has(key))categories.set(key,category)}return [...categories.values()].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'}))}
-const categoryFilter=(type,value)=>`${type}:${encodeURIComponent(value)}`;
-const filteredCategory=value=>{try{return decodeURIComponent(value.slice(value.indexOf(':')+1))}catch{return ''}};
-const UPLOAD_SIGNER='https://red-ridge-upload-signer.allenkevinc.workers.dev/sign';
-let clipperAuthResolved=false;
-let tab='recipes',foodView='recipes',filter='all',query='',selected=null,user=null,records=[],photos=new Map(),cloud=null,cloudPromise=null,loaded=false,photoLoaded=false,toastTimer,pending=0,failedOps=[],lastSyncError='',installPrompt=null,listMarkup='',searchTimer=0,photoWatch=false;
-let renderFrame=0,renderFlags={list:false,detail:false,status:false};
-const HISTORY_KEY='red-ridge-view',HISTORY_TABS=new Set(Object.keys(titles)),HISTORY_FOOD_VIEWS=new Set(['recipes','ingredients']);
-let currentViewState=null,restoringView=false;
-const listScrollPositions=new Map();
-const scrollKey=v=>JSON.stringify([v?.tab,v?.foodView,v?.filter,v?.query]);
-function rememberListScroll(v){if(v&&!v.selected&&!['tools','settings'].includes(v.tab))listScrollPositions.set(scrollKey(v),{page:window.scrollY,list:$('#list').scrollTop})}
-let scrollRestoreToken=0;
-function restoreListScroll(){if(selected||!loaded)return;const v=viewState(),position=listScrollPositions.get(scrollKey(v))||{page:0,list:0},token=++scrollRestoreToken;requestAnimationFrame(()=>{if(token!==scrollRestoreToken||selected||scrollKey(viewState())!==scrollKey(v))return;$('#list').scrollTop=position.list;window.scrollTo({top:position.page,behavior:'instant'})})}
-function viewState(){return {[HISTORY_KEY]:true,tab,foodView,filter,query,selected}}
-function sameView(a,b){return !!a&&!!b&&a[HISTORY_KEY]&&b[HISTORY_KEY]&&a.tab===b.tab&&a.foodView===b.foodView&&a.filter===b.filter&&a.query===b.query&&a.selected===b.selected}
-function restoreView(state){if(!state?.[HISTORY_KEY])return false;tab=HISTORY_TABS.has(state.tab)?state.tab:'recipes';foodView=HISTORY_FOOD_VIEWS.has(state.foodView)?state.foodView:'recipes';filter=typeof state.filter==='string'?state.filter:'all';query=typeof state.query==='string'?state.query:'';selected=typeof state.selected==='string'?state.selected:null;return true}
-function writeViewHistory(replace=false){if(restoringView)return;const next=viewState();if(sameView(currentViewState,next))return;rememberListScroll(currentViewState);history[replace?'replaceState':'pushState'](next,'');currentViewState=next}
-function dismissTopDialog(){const dialog=$$('dialog[open]').at(-1);if(!dialog)return false;const close=dialog.querySelector('#no,[data-close],#closeCloudinary,#closePhoto');if(close)close.click();else dialog.close();return true}
-function appBack(){history.back()}
-function initializeViewHistory(){const initial=history.state?.[HISTORY_KEY]?history.state:viewState();restoreView(initial);currentViewState=viewState();history.replaceState(currentViewState,'');history.pushState(currentViewState,'')}
-window.addEventListener('popstate',event=>{const leaving=currentViewState;rememberListScroll(leaving);if(dismissTopDialog()){history.pushState(leaving||viewState(),'');currentViewState=leaving||viewState();return}if(!event.state?.[HISTORY_KEY])return;if(sameView(leaving,event.state)){history.back();return}const from=leaving?.selected,fromTab=leaving?.tab,fromFood=leaving?.foodView;restoreView(event.state);currentViewState=viewState();const update=()=>{restoringView=true;render();restoringView=false},direction=fromTab&&(fromTab!==tab||fromFood!==foodView)?tabDirection(fromTab,tab,fromFood,foodView):from&&!selected?'back':!from&&selected?'forward':'';if(direction)withViewTransition(direction,update);else update()});
-let trusted=(localStorage.getItem('red-ridge-trusted')??localStorage.getItem('daily-trusted'))==='true';
-const dateLabel=s=>{if(!s)return '';const d=new Date(s+'T12:00:00');return isNaN(d)?s:d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+const titles = {
+  recipes: "Food",
+  notes: "Notes",
+  cars: "Cars",
+  todos: "To-Dos",
+  tools: "Tools",
+  settings: "Settings",
+};
+const RECIPE_CATEGORIES = ["Meals", "Baked Goods", "Desserts", "Sides", "Sauces"];
+const recipeCategory = (recipe) => (RECIPE_CATEGORIES.includes(recipe?.category) ? recipe.category : "Meals");
+const noteCategory = (note) => String(note?.category || "General").trim() || "General";
+const noteUpdatedAt = (note) => String(note?.updatedAt || note?.createdAt || note?.date || "");
+const noteUpdatedLabel = (note) => {
+  const stamp = noteUpdatedAt(note),
+    date = /^\d{4}-\d{2}-\d{2}/.exec(stamp)?.[0];
+  return date ? `Last updated ${dateLabel(date)}` : "Last updated date unavailable";
+};
+const NOTE_HUBS = {
+  homeManual: {
+    id: "note_hub_home_manual",
+    title: "Home Owner's Manual",
+    category: "Home",
+    description: "Rooms, appliances, systems, contacts, warranties, and maintenance.",
+  },
+  packing: {
+    id: "note_hub_packing",
+    title: "Packing List",
+    category: "Travel",
+    description: "One packing list you can check off and reset between trips.",
+  },
+  photography: {
+    id: "note_hub_photography",
+    title: "Photography Reference",
+    category: "Photography",
+    description: "Camera setups, quick settings, field notes, and example photos.",
+  },
+};
+const NOTE_HUB_KINDS = new Set(Object.keys(NOTE_HUBS));
+const noteKind = (note) => (NOTE_HUB_KINDS.has(note?.noteKind) ? note.noteKind : "standard");
+const noteHubDefinition = (note) => NOTE_HUBS[noteKind(note)] || null;
+const isNoteHub = (note) => note?.type === "note" && noteKind(note) !== "standard";
+const noteTypeLabel = (note) =>
+  noteKind(note) === "standard"
+    ? "Note"
+    : { homeManual: "Home Owner's Manual", packing: "Packing Lists", photography: "Photography Reference" }[
+        noteKind(note)
+      ];
+function flattenHubText(value, output = []) {
+  if (typeof value === "string") output.push(plainRichText(value, /<[a-z][\s\S]*>/i.test(value)));
+  else if (Array.isArray(value)) value.forEach((item) => flattenHubText(item, output));
+  else if (value && typeof value === "object")
+    for (const [key, item] of Object.entries(value))
+      if (!["photos", "publicId", "url"].includes(key)) flattenHubText(item, output);
+  return output;
+}
+function noteSearchText(note) {
+  return isNoteHub(note)
+    ? [note.title, note.category, noteTypeLabel(note), ...flattenHubText(note)].join("\n")
+    : [note.title, plainRichText(note.body, note.richText)].join("\n");
+}
+function missingNoteHubs() {
+  return Object.entries(NOTE_HUBS).filter(
+    ([kind, definition]) =>
+      !records.some(
+        (record) =>
+          record.id === definition.id &&
+          record.type === "note" &&
+          !record.deleted &&
+          noteKind(record) === kind,
+      ),
+  );
+}
+function noteCategories() {
+  const categories = new Map();
+  for (const note of listType("note")) {
+    const category = noteCategory(note),
+      key = category.toLocaleLowerCase();
+    if (!categories.has(key)) categories.set(key, category);
+  }
+  return [...categories.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+}
+const categoryFilter = (type, value) => `${type}:${encodeURIComponent(value)}`;
+const filteredCategory = (value) => {
+  try {
+    return decodeURIComponent(value.slice(value.indexOf(":") + 1));
+  } catch {
+    return "";
+  }
+};
+const UPLOAD_SIGNER = "https://red-ridge-upload-signer.allenkevinc.workers.dev/sign";
+let clipperAuthResolved = false;
+let tab = "recipes",
+  foodView = "recipes",
+  filter = "all",
+  query = "",
+  selected = null,
+  user = null,
+  records = [],
+  photos = new Map(),
+  cloud = null,
+  cloudPromise = null,
+  loaded = false,
+  photoLoaded = false,
+  toastTimer,
+  pending = 0,
+  failedOps = [],
+  lastSyncError = "",
+  installPrompt = null,
+  listMarkup = "",
+  searchTimer = 0,
+  photoWatch = false;
+let mediaToolsPromise = null;
+let renderFrame = 0,
+  renderFlags = { list: false, detail: false, status: false };
+const HISTORY_KEY = "red-ridge-view",
+  HISTORY_TABS = new Set(Object.keys(titles)),
+  HISTORY_FOOD_VIEWS = new Set(["recipes", "ingredients"]);
+let currentViewState = null,
+  restoringView = false;
+const listScrollPositions = new Map();
+const scrollKey = (v) => JSON.stringify([v?.tab, v?.foodView, v?.filter, v?.query]);
+function rememberListScroll(v) {
+  if (v && !v.selected && !["tools", "settings"].includes(v.tab))
+    listScrollPositions.set(scrollKey(v), { page: window.scrollY, list: $("#list").scrollTop });
+}
+let scrollRestoreToken = 0;
+function restoreListScroll() {
+  if (selected || !loaded) return;
+  const v = viewState(),
+    position = listScrollPositions.get(scrollKey(v)) || { page: 0, list: 0 },
+    token = ++scrollRestoreToken;
+  requestAnimationFrame(() => {
+    if (token !== scrollRestoreToken || selected || scrollKey(viewState()) !== scrollKey(v)) return;
+    $("#list").scrollTop = position.list;
+    window.scrollTo({ top: position.page, behavior: "instant" });
+  });
+}
+function viewState() {
+  return { [HISTORY_KEY]: true, tab, foodView, filter, query, selected };
+}
+function sameView(a, b) {
+  return (
+    !!a &&
+    !!b &&
+    a[HISTORY_KEY] &&
+    b[HISTORY_KEY] &&
+    a.tab === b.tab &&
+    a.foodView === b.foodView &&
+    a.filter === b.filter &&
+    a.query === b.query &&
+    a.selected === b.selected
+  );
+}
+function restoreView(state) {
+  if (!state?.[HISTORY_KEY]) return false;
+  tab = HISTORY_TABS.has(state.tab) ? state.tab : "recipes";
+  foodView = HISTORY_FOOD_VIEWS.has(state.foodView) ? state.foodView : "recipes";
+  filter = typeof state.filter === "string" ? state.filter : "all";
+  query = typeof state.query === "string" ? state.query : "";
+  selected = typeof state.selected === "string" ? state.selected : null;
+  return true;
+}
+function writeViewHistory(replace = false) {
+  if (restoringView) return;
+  const next = viewState();
+  if (sameView(currentViewState, next)) return;
+  rememberListScroll(currentViewState);
+  history[replace ? "replaceState" : "pushState"](next, "");
+  currentViewState = next;
+}
+function dismissTopDialog() {
+  const dialog = $$("dialog[open]").at(-1);
+  if (!dialog) return false;
+  const close = dialog.querySelector("#no,[data-close],#closeCloudinary,#closePhoto");
+  if (close) close.click();
+  else dialog.close();
+  return true;
+}
+function appBack() {
+  history.back();
+}
+function initializeViewHistory() {
+  const initial = history.state?.[HISTORY_KEY] ? history.state : viewState();
+  restoreView(initial);
+  currentViewState = viewState();
+  history.replaceState(currentViewState, "");
+  history.pushState(currentViewState, "");
+}
+window.addEventListener("popstate", (event) => {
+  const leaving = currentViewState;
+  rememberListScroll(leaving);
+  if (dismissTopDialog()) {
+    history.pushState(leaving || viewState(), "");
+    currentViewState = leaving || viewState();
+    return;
+  }
+  if (!event.state?.[HISTORY_KEY]) return;
+  if (sameView(leaving, event.state)) {
+    history.back();
+    return;
+  }
+  const from = leaving?.selected,
+    fromTab = leaving?.tab,
+    fromFood = leaving?.foodView;
+  restoreView(event.state);
+  currentViewState = viewState();
+  const update = () => {
+      restoringView = true;
+      render();
+      restoringView = false;
+    },
+    direction =
+      fromTab && (fromTab !== tab || fromFood !== foodView)
+        ? tabDirection(fromTab, tab, fromFood, foodView)
+        : from && !selected
+          ? "back"
+          : !from && selected
+            ? "forward"
+            : "";
+  if (direction) withViewTransition(direction, update);
+  else update();
+});
+let trusted = (localStorage.getItem("red-ridge-trusted") ?? localStorage.getItem("daily-trusted")) === "true";
+const dateLabel = (s) => {
+  if (!s) return "";
+  const d = new Date(s + "T12:00:00");
+  return isNaN(d) ? s : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+};
 // Lookup tables are rebuilt lazily when records change (replaced or passed through applyOps) or the day rolls over.
-let recordIndex=null;const markRecordsChanged=()=>{recordIndex=null};
-function recordTables(){const date=localDate();if(recordIndex?.source===records&&recordIndex.date===date)return recordIndex;const byId=new Map(),byType=new Map();for(const r of records){if(!byId.has(r.id))byId.set(r.id,r);if(r.deleted)continue;if(!byType.has(r.type))byType.set(r.type,[]);byType.get(r.type).push(r)}const recurring=recurringTodos(records,date);return recordIndex={source:records,date,byId,byType,recurring,recurringById:new Map(recurring.map(r=>[r.id,r]))}}
-const get=id=>{const tables=recordTables();return tables.byId.get(id)||tables.recurringById.get(id)};const listType=t=>{const tables=recordTables(),saved=tables.byType.get(t)||[];return t==='todo'?saved.concat(tables.recurring):saved.slice()};
-const alpha=(a,b)=>String(a.title||'').localeCompare(String(b.title||''),undefined,{sensitivity:'base'});
-const ingredients=()=>listType('ingredient').sort(alpha),ingredientTags=()=>listType('ingredientTag').sort(alpha);
-const ingredientName=id=>get(id)?.title||'Missing ingredient';
-const ingredientTagNames=item=>(item.tagIds||[]).map(id=>get(id)?.title).filter(Boolean).sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'}));
-const recipesUsing=id=>listType('recipe').filter(recipe=>recipe.recipeIngredients?.some(item=>item.ingredientId===id)).sort(alpha);
-const readable=r=>r;
-const title=r=>r.title;
-const byDate=(a,b)=>String(b.date||b.updatedAt).localeCompare(String(a.date||a.updatedAt));
-const carOwnershipDate=car=>car.ownedFrom||car.ownedTo||car.createdAt||car.updatedAt||'';
-const dayNumber=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||''));return m?Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]))/86400000:NaN};
-const mixColor=(from,to,amount)=>{const a=from.match(/[\da-f]{2}/gi).map(v=>parseInt(v,16)),b=to.match(/[\da-f]{2}/gi).map(v=>parseInt(v,16));return '#'+a.map((v,i)=>Math.round(v+(b[i]-v)*amount).toString(16).padStart(2,'0')).join('')};
-const TODO_GRADIENTS={warm:['#E32960','#F9732F','#FEA000'],cool:['#007DC2','#00AB6C','#8AD928']};
-function todoPalette(date){const days=dayNumber(date)-dayNumber(localDate());if(Number.isFinite(days)&&days<=0)return 'urgent';return !Number.isFinite(days)||days<=60?'warm':'cool'}
-function gradientPosition(index,total){if(total<=1)return 50;if(total<=11)return 50+(index-(total-1)/2)*10;if(total<=101)return index*100/(total-1);return index%101}
-function gradientColor(colors,percent){return percent<=50?mixColor(colors[0],colors[1],percent/50):mixColor(colors[1],colors[2],(percent-50)/50)}
-function paletteRowColors(palette,index,total){const base=gradientColor(palette,gradientPosition(index,total));return {top:mixColor(base,'#ffffff',.0225),bottom:mixColor(base,'#000000',.0225)}}
-function recipeCardColor(index,total){return paletteRowColors(TODO_GRADIENTS.warm,index,total)}
-function noteCardColor(index,total){return paletteRowColors(TODO_GRADIENTS.cool,index,total)}
-function todoColorSlots(items){const groups={warm:[],cool:[]},slots=new Map();for(const item of items){const palette=todoPalette(item.date);if(palette!=='urgent')groups[palette].push(item)}for(const palette of ['warm','cool'])groups[palette].forEach((item,index)=>slots.set(item.id,{index,total:groups[palette].length}));return slots}
-// To-Do rows sit under a 20% black overlay so the palette reads calmer than the recipe bands.
-function todoRowColors(date,index=0,total=1){const palette=todoPalette(date);return palette==='urgent'?paletteRowColors(['#E71C44','#E71C44','#E71C44'],0,1):paletteRowColors(TODO_GRADIENTS[palette],index,total)}
-function shortTodoDate(date){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date||''));return m?`${m[2]}/${m[3]}/${m[1].slice(2)}`:''}
-function parseTodoDate(value){const m=/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/.exec(String(value||'').trim());if(!m)throw Error('Enter the due date as MM/DD/YY.');const month=Number(m[1]),day=Number(m[2]),year=2000+Number(m[3]),d=new Date(year,month-1,day,12);if(d.getFullYear()!==year||d.getMonth()!==month-1||d.getDate()!==day)throw Error('Enter a valid due date in the 21st century.');return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`}
-function formatTodoDateInput(value){const digits=String(value||'').replace(/\D/g,'').slice(0,6);return digits.length<=2?digits:digits.length<=4?`${digits.slice(0,2)}/${digits.slice(2)}`:`${digits.slice(0,2)}/${digits.slice(2,4)}/${digits.slice(4)}`}
-const todayTodoCount=()=>{const today=localDate();return listType('todo').filter(t=>!t.done&&t.date&&t.date<=today).length};
-function updateTodoBadge(){const button=$('[data-tab="todos"]'),badge=button?.querySelector('.nav-badge');if(!badge)return;const count=todayTodoCount();if(loaded&&lastBadgeCount!==null&&count!==lastBadgeCount&&!reducedMotion()){if(count)requestAnimationFrame(()=>badge.animate?.([{transform:'scale(1)'},{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:340,easing:EASE_OUT}));else celebrateTodosCleared(button)}lastBadgeCount=loaded?count:null;badge.hidden=!count;badge.textContent=count>99?'99+':String(count);button.setAttribute('aria-label',count?`To-Dos, ${count} due or overdue`:'To-Dos')}
-const undoActions=[];let undoRunning=false;
-function updateUndoControl(){const b=$('#undoRecent');if(b)b.hidden=!undoActions.length;}
-async function runUndo(){if(undoRunning||!undoActions.length)return;undoRunning=true;const item=undoActions.at(-1);try{await item.action();const index=undoActions.indexOf(item);if(index>=0)undoActions.splice(index,1);toast('Undone · '+item.message);}catch(err){toast(err.message||'Could not undo this change.')}finally{undoRunning=false;updateUndoControl()}}
-function toast(message,action,label='Undo'){if(action&&label==='Undo'){undoActions.push({message,action});if(undoActions.length>10)undoActions.shift();action=runUndo;updateUndoControl();}clearTimeout(toastTimer);const node=$('#toast');node.replaceChildren();const s=document.createElement('span');s.textContent=message;node.append(s);if(action){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{node.classList.remove('show');Promise.resolve(action()).catch(err=>toast(err.message))};node.append(b)}node.classList.add('show');toastTimer=setTimeout(()=>node.classList.remove('show'),6500)}
-function syncStatus(){updateTodoBadge();let s=(failedOps.length?'Some changes were rejected · retry or export in Settings':'')||lastSyncError||(pending?'Saving changes…':!navigator.onLine?(trusted?'Offline · changes will sync when connected':'Offline · this session only'):loaded?'Connected to Firebase':'Loading your journal…');$('#syncStatus').textContent=recoveryStorageError?'Local recovery storage full · keep Red Ridge open':s;const attention=failedOps.length||recoveryStorageError||!!lastSyncError&&!/queued|saved copy|connecting/i.test(lastSyncError);$('#syncStatus').hidden=tab!=='settings'&&!attention;$('#syncFooter').hidden=tab!=='settings'&&!attention;$('#syncFooter').classList.toggle('needs-attention',!!attention);for(const id of ['retryFailed','exportRejected']){const button=$('#'+id);if(button)button.hidden=!failedOps.length}}
-function authGate(message){$('#app').hidden=true;$('#gate').hidden=false;if(message)$('#gateStatus').textContent=message}
-function scheduleRender({list=false,detail=false,status=false}={}){renderFlags.list||=list;renderFlags.detail||=detail;renderFlags.status||=status;if(renderFrame)return;renderFrame=requestAnimationFrame(()=>{renderFrame=0;const next=renderFlags;renderFlags={list:false,detail:false,status:false};if(next.list)renderList();if(next.detail&&!$('#detail .packing-trip-wrap.editing')&&!$('#detail .inline-edit-form')&&!$('#detail').contains(document.activeElement))renderDetail();if(next.status)syncStatus()})}
-function syncSelectedListRow(){const list=$('#list');list.querySelectorAll('[data-open].selected').forEach(item=>item.classList.remove('selected'));if(selected)list.querySelector(`[data-open="${CSS.escape(selected)}"]`)?.classList.add('selected')}
-function listNodeKey(node){if(node.nodeType!==Node.ELEMENT_NODE)return '';return node.dataset.open?`open:${node.dataset.open}`:node.dataset.id?`id:${node.dataset.id}`:node.id?`dom:${node.id}`:''}
-function patchListNode(current,next){if(current.nodeType!==next.nodeType||current.nodeName!==next.nodeName){current.replaceWith(next.cloneNode(true));return}if(current.nodeType===Node.TEXT_NODE){if(current.nodeValue!==next.nodeValue)current.nodeValue=next.nodeValue;return}for(const attribute of [...current.attributes])if(!next.hasAttribute(attribute.name))current.removeAttribute(attribute.name);for(const attribute of [...next.attributes])if(current.getAttribute(attribute.name)!==attribute.value)current.setAttribute(attribute.name,attribute.value);patchListChildren(current,next)}
-function patchListChildren(current,next){const keyed=new Map([...current.children].map(child=>[listNodeKey(child),child]).filter(([key])=>key));let cursor=current.firstChild;for(const wanted of [...next.childNodes]){let candidate=null,key=listNodeKey(wanted);if(key)candidate=keyed.get(key)||null;if(!candidate&&cursor&&cursor.nodeType===wanted.nodeType&&cursor.nodeName===wanted.nodeName&&!listNodeKey(cursor))candidate=cursor;if(candidate){patchListNode(candidate,wanted);if(candidate!==cursor)current.insertBefore(candidate,cursor);cursor=candidate.nextSibling;if(key)keyed.delete(key)}else{const inserted=wanted.cloneNode(true);current.insertBefore(inserted,cursor)}}while(cursor){const nextSibling=cursor.nextSibling;cursor.remove();cursor=nextSibling}for(const leftover of keyed.values())leftover.remove()}
-function usesCategoryPages(){return categoryTabs().length>1}
-function categoryPageRoot(list=$('#list')){return list.querySelector(':scope > .category-page-current')||list}
-let freshCategoryPage=false;
-function commitList(markup){const list=$('#list'),fresh=freshCategoryPage;freshCategoryPage=false;if(!categorySwipe||!list.hasPointerCapture?.(categorySwipe.pointerId)){const activePage=categoryPageRoot(list),adjacentPage=list.querySelector(':scope > .category-page-adjacent'),settling=(activePage!==list&&activePage.getAnimations?.().length)||adjacentPage?.getAnimations?.().length;if(!settling){if(activePage!==list){activePage.style.transform='';activePage.style.willChange=''}adjacentPage?.remove();list.classList.remove('category-paging');categorySwipe=null}}const output=usesCategoryPages()?`<div class="category-page-current">${markup}</div>`:markup,changed=output!==listMarkup;if(changed){const oldRoot=categoryPageRoot(list),animate=tab!=='todos'&&!!list.animate&&!document.hidden&&!reducedMotion()&&!inViewTransition()&&!!list.offsetParent&&oldRoot.children.length<=300,before=animate?(fresh?new Map():new Map([...oldRoot.children].map(node=>[node,node.getBoundingClientRect().top]))):null;const template=document.createElement('template');template.innerHTML=output;patchListChildren(list,template.content);listMarkup=output;if(before&&loaded)animateListChanges(categoryPageRoot(list),before)}syncSelectedListRow();if(changed)settleCachedPhotos(list);return changed}
+let recordIndex = null;
+const markRecordsChanged = () => {
+  recordIndex = null;
+};
+function recordTables() {
+  const date = localDate();
+  if (recordIndex?.source === records && recordIndex.date === date) return recordIndex;
+  const byId = new Map(),
+    byType = new Map();
+  for (const r of records) {
+    if (!byId.has(r.id)) byId.set(r.id, r);
+    if (r.deleted) continue;
+    if (!byType.has(r.type)) byType.set(r.type, []);
+    byType.get(r.type).push(r);
+  }
+  const recurring = recurringTodos(records, date);
+  return (recordIndex = {
+    source: records,
+    date,
+    byId,
+    byType,
+    recurring,
+    recurringById: new Map(recurring.map((r) => [r.id, r])),
+  });
+}
+const get = (id) => {
+  const tables = recordTables();
+  return tables.byId.get(id) || tables.recurringById.get(id);
+};
+const listType = (t) => {
+  const tables = recordTables(),
+    saved = tables.byType.get(t) || [];
+  return t === "todo" ? saved.concat(tables.recurring) : saved.slice();
+};
+const alpha = (a, b) =>
+  String(a.title || "").localeCompare(String(b.title || ""), undefined, { sensitivity: "base" });
+const ingredients = () => listType("ingredient").sort(alpha),
+  ingredientTags = () => listType("ingredientTag").sort(alpha);
+const ingredientName = (id) => get(id)?.title || "Missing ingredient";
+const ingredientTagNames = (item) =>
+  (item.tagIds || [])
+    .map((id) => get(id)?.title)
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+const recipesUsing = (id) =>
+  listType("recipe")
+    .filter((recipe) => recipe.recipeIngredients?.some((item) => item.ingredientId === id))
+    .sort(alpha);
+const readable = (r) => r;
+const title = (r) => r.title;
+const byDate = (a, b) => String(b.date || b.updatedAt).localeCompare(String(a.date || a.updatedAt));
+const carOwnershipDate = (car) => car.ownedFrom || car.ownedTo || car.createdAt || car.updatedAt || "";
+const undoActions = [];
+let undoRunning = false;
+function updateUndoControl() {
+  const b = $("#undoRecent");
+  if (b) b.hidden = !undoActions.length;
+}
+async function runUndo() {
+  if (undoRunning || !undoActions.length) return;
+  undoRunning = true;
+  const item = undoActions.at(-1);
+  try {
+    await item.action();
+    const index = undoActions.indexOf(item);
+    if (index >= 0) undoActions.splice(index, 1);
+    toast("Undone · " + item.message);
+  } catch (err) {
+    toast(err.message || "Could not undo this change.");
+  } finally {
+    undoRunning = false;
+    updateUndoControl();
+  }
+}
+function toast(message, action, label = "Undo") {
+  if (action && label === "Undo") {
+    undoActions.push({ message, action });
+    if (undoActions.length > 10) undoActions.shift();
+    action = runUndo;
+    updateUndoControl();
+  }
+  clearTimeout(toastTimer);
+  const node = $("#toast");
+  node.replaceChildren();
+  const s = document.createElement("span");
+  s.textContent = message;
+  node.append(s);
+  if (action) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.onclick = () => {
+      node.classList.remove("show");
+      Promise.resolve(action()).catch((err) => toast(err.message));
+    };
+    node.append(b);
+  }
+  node.classList.add("show");
+  toastTimer = setTimeout(() => node.classList.remove("show"), 6500);
+}
+function syncStatus() {
+  updateTodoBadge();
+  let s =
+    (failedOps.length ? "Some changes were rejected · retry or export in Settings" : "") ||
+    lastSyncError ||
+    (pending
+      ? "Saving changes…"
+      : !navigator.onLine
+        ? trusted
+          ? "Offline · changes will sync when connected"
+          : "Offline · this session only"
+        : loaded
+          ? "Connected to Firebase"
+          : "Loading your journal…");
+  $("#syncStatus").textContent = recoveryStorageError
+    ? "Local recovery storage full · keep Red Ridge open"
+    : s;
+  const attention =
+    failedOps.length ||
+    recoveryStorageError ||
+    (!!lastSyncError && !/queued|saved copy|connecting/i.test(lastSyncError));
+  $("#syncStatus").hidden = tab !== "settings" && !attention;
+  $("#syncFooter").hidden = tab !== "settings" && !attention;
+  $("#syncFooter").classList.toggle("needs-attention", !!attention);
+  for (const id of ["retryFailed", "exportRejected"]) {
+    const button = $("#" + id);
+    if (button) button.hidden = !failedOps.length;
+  }
+}
+function authGate(message) {
+  $("#app").hidden = true;
+  $("#gate").hidden = false;
+  if (message) $("#gateStatus").textContent = message;
+}
+function cancelScheduledRender() {
+  if (!renderFrame) return;
+  cancelAnimationFrame(renderFrame);
+  renderFrame = 0;
+  renderFlags = { list: false, detail: false, status: false };
+}
+function scheduleRender({ list = false, detail = false, status = false } = {}) {
+  renderFlags.list ||= list;
+  renderFlags.detail ||= detail;
+  renderFlags.status ||= status;
+  if (renderFrame) return;
+  renderFrame = requestAnimationFrame(() => {
+    renderFrame = 0;
+    const next = renderFlags;
+    renderFlags = { list: false, detail: false, status: false };
+    if (next.list) renderList();
+    if (
+      next.detail &&
+      !$("#detail .packing-trip-wrap.editing") &&
+      !$("#detail .inline-edit-form") &&
+      !$("#detail").contains(document.activeElement)
+    )
+      renderDetail();
+    if (next.status) syncStatus();
+  });
+}
+function syncSelectedListRow() {
+  const list = $("#list");
+  list.querySelectorAll("[data-open].selected").forEach((item) => item.classList.remove("selected"));
+  if (selected) list.querySelector(`[data-open="${CSS.escape(selected)}"]`)?.classList.add("selected");
+}
+function listNodeKey(node) {
+  if (node.nodeType !== Node.ELEMENT_NODE) return "";
+  return node.dataset.open
+    ? `open:${node.dataset.open}`
+    : node.dataset.id
+      ? `id:${node.dataset.id}`
+      : node.id
+        ? `dom:${node.id}`
+        : "";
+}
+function patchListNode(current, next) {
+  if (current.nodeType !== next.nodeType || current.nodeName !== next.nodeName) {
+    current.replaceWith(next.cloneNode(true));
+    return;
+  }
+  if (current.nodeType === Node.TEXT_NODE) {
+    if (current.nodeValue !== next.nodeValue) current.nodeValue = next.nodeValue;
+    return;
+  }
+  for (const attribute of [...current.attributes])
+    if (!next.hasAttribute(attribute.name)) current.removeAttribute(attribute.name);
+  for (const attribute of [...next.attributes])
+    if (current.getAttribute(attribute.name) !== attribute.value)
+      current.setAttribute(attribute.name, attribute.value);
+  patchListChildren(current, next);
+}
+function patchListChildren(current, next) {
+  const keyed = new Map(
+    [...current.children].map((child) => [listNodeKey(child), child]).filter(([key]) => key),
+  );
+  let cursor = current.firstChild;
+  for (const wanted of [...next.childNodes]) {
+    let candidate = null,
+      key = listNodeKey(wanted);
+    if (key) candidate = keyed.get(key) || null;
+    if (
+      !candidate &&
+      cursor &&
+      cursor.nodeType === wanted.nodeType &&
+      cursor.nodeName === wanted.nodeName &&
+      !listNodeKey(cursor)
+    )
+      candidate = cursor;
+    if (candidate) {
+      patchListNode(candidate, wanted);
+      if (candidate !== cursor) current.insertBefore(candidate, cursor);
+      cursor = candidate.nextSibling;
+      if (key) keyed.delete(key);
+    } else {
+      const inserted = wanted.cloneNode(true);
+      current.insertBefore(inserted, cursor);
+    }
+  }
+  while (cursor) {
+    const nextSibling = cursor.nextSibling;
+    cursor.remove();
+    cursor = nextSibling;
+  }
+  for (const leftover of keyed.values()) leftover.remove();
+}
+function usesCategoryPages() {
+  return categoryTabs().length > 1;
+}
+function categoryPageRoot(list = $("#list")) {
+  return list.querySelector(":scope > .category-page-current") || list;
+}
+let freshCategoryPage = false;
+function commitList(markup) {
+  const list = $("#list"),
+    fresh = freshCategoryPage;
+  freshCategoryPage = false;
+  if (!categorySwipe || !list.hasPointerCapture?.(categorySwipe.pointerId)) {
+    const activePage = categoryPageRoot(list),
+      adjacentPage = list.querySelector(":scope > .category-page-adjacent"),
+      settling =
+        (activePage !== list && activePage.getAnimations?.().length) ||
+        adjacentPage?.getAnimations?.().length;
+    if (!settling) {
+      if (activePage !== list) {
+        activePage.style.transform = "";
+        activePage.style.willChange = "";
+      }
+      adjacentPage?.remove();
+      list.classList.remove("category-paging");
+      categorySwipe = null;
+    }
+  }
+  const output = usesCategoryPages() ? `<div class="category-page-current">${markup}</div>` : markup,
+    changed = output !== listMarkup;
+  if (changed) {
+    const oldRoot = categoryPageRoot(list),
+      animate =
+        tab !== "todos" &&
+        !!list.animate &&
+        !document.hidden &&
+        !reducedMotion() &&
+        !inViewTransition() &&
+        !!list.offsetParent &&
+        oldRoot.children.length <= 300,
+      before = animate
+        ? fresh
+          ? new Map()
+          : new Map([...oldRoot.children].map((node) => [node, node.getBoundingClientRect().top]))
+        : null;
+    const template = document.createElement("template");
+    template.innerHTML = output;
+    patchListChildren(list, template.content);
+    listMarkup = output;
+    if (before && loaded) animateListChanges(categoryPageRoot(list), before);
+  }
+  syncSelectedListRow();
+  if (changed) settleCachedPhotos(list);
+  return changed;
+}
 // Legacy photos are ids into dailyPhotos, on the record itself or on reference items (home items, photo guides).
-const usesLegacyPhoto=r=>[r,...Object.values(r).flatMap(v=>Array.isArray(v)?v:[])].some(item=>Array.isArray(item?.photos)&&item.photos.some(photo=>typeof photo==='string'));
-async function initCloud(){if(cloud)return cloud;if(cloudPromise)return cloudPromise;cloudPromise=(async()=>{try{const {connect}=await import('./cloud.js?v=104-account-inbox');const config=DEFAULT_CONFIG;cloud=await connect(config,trusted,{auth(u){clipperAuthResolved=true;user=u;photoWatch=false;if(!u){records=[];photos.clear();failedOps=[];pendingOps.clear();authGate();return}loadRecovery();$('#gate').hidden=true;$('#app').hidden=false;loaded=false;photoLoaded=false;render();},snapshot(name,data,metadata){if(name==='records')lastSyncError='';if(name==='records'){serverRecords=data.slice();records=data.slice();markRecordsChanged();applyOps([...pendingOps.values()].filter(op=>op.collection!=='photos'));loaded=true;if(pendingShortcut)openShortcut();if(!photoWatch&&records.some(usesLegacyPhoto)){photoWatch=cloud?(cloud.watchPhotos?cloud.watchPhotos():true):false;if(photoWatch)photoLoaded=false}if(!photoWatch)photoLoaded=true;if(!metadata.fromCache&&!metadata.hasPendingWrites)queueMicrotask(()=>recipeInboxInitialSync());if(metadata.hasPendingWrites)lastSyncError=navigator.onLine?'Changes queued · waiting for Firebase':'Offline · changes queued';else if(metadata.fromCache)lastSyncError=navigator.onLine?'Showing saved copy · connecting…':'Offline · saved copy'}else{serverPhotos=new Map(data.map(p=>[p.id,p]));photos=new Map(serverPhotos);applyOps([...pendingOps.values()].filter(op=>op.collection==='photos'));photoLoaded=true}scheduleRender({list:true,detail:true,status:true})},error(message){lastSyncError=message;$('#gateStatus').textContent=message;scheduleRender({status:true});if(user)toast(message)}});return cloud}catch(err){cloudPromise=null;$('#gateStatus').textContent='Could not connect to Red Ridge. Check your connection and try again.';throw err}})();return cloudPromise}
-async function signIn(){$('#signIn').disabled=true;try{const c=await initCloud();await c.signIn()}catch(err){$('#gateStatus').textContent=err.code==='auth/unauthorized-domain'?'Add snowsences.github.io to Firebase Authentication → Authorized domains.':`Sign-in did not finish. ${err.code||'Check your connection and try again.'}`}finally{$('#signIn').disabled=false}}
-$('#signIn').onclick=signIn;
-const opKey=op=>`${op.collection||'records'}:${op.id}`;
-const recoveryKey='red-ridge-recovery-v1',pendingOps=new Map(),latestOps=new Map();let writeTail=Promise.resolve(),queuedGroups=[],recoveryStorageError=false,serverRecords=[],serverPhotos=new Map();
-function storeRecovery(){if(!trusted)return;try{localStorage.setItem(recoveryKey,JSON.stringify({failed:failedOps,queued:queuedGroups}));recoveryStorageError=false}catch{recoveryStorageError=true;toast('Recovery storage is full. Keep Red Ridge open and export rejected changes.');}}
-function loadRecovery(){if(!trusted)return;try{const saved=JSON.parse(localStorage.getItem(recoveryKey)||'[]');const valid=op=>op&&typeof op.id==='string'&&op.token&&(op.remove||op.value);if(Array.isArray(saved))failedOps=saved.filter(valid);else{failedOps=(saved.failed||[]).filter(valid);queuedGroups=(saved.queued||[]).filter(group=>Array.isArray(group)&&group.every(valid));for(const group of queuedGroups)for(const op of group){latestOps.set(opKey(op),op.token);pendingOps.set(opKey(op),op);}if(queuedGroups.length)resumeRecoveredWrites();}}catch{toast('Could not read the local recovery queue. Export a backup before editing.');}}
-function waitForNetwork(){return navigator.onLine?Promise.resolve():new Promise(resolve=>window.addEventListener('online',resolve,{once:true}))}
-function resumeRecoveredWrites(){const groups=queuedGroups.slice();pending++;const task=async()=>{try{for(const group of groups){try{await waitForNetwork();await cloud.write(group);clearFailedOps(group);}catch(err){replaceFailedOps(group);lastSyncError=err.message||'Recovered changes could not sync';}finally{queuedGroups=queuedGroups.filter(g=>g!==group);for(const op of group)if(latest(op))pendingOps.delete(opKey(op));storeRecovery();}}}finally{pending--;scheduleRender({list:true,detail:true,status:true})}};const ready=async()=>{while(!cloud||!loaded||!user)await new Promise(resolve=>setTimeout(resolve,200));await task()};writeTail=writeTail.then(ready).catch(()=>{});}
-function latest(op){return latestOps.get(opKey(op))===op.token}
-function replaceFailedOps(ops){const current=ops.filter(latest),keys=new Set(current.map(opKey));failedOps=failedOps.filter(op=>!keys.has(opKey(op))).concat(current);storeRecovery()}
-function clearFailedOps(ops){const keys=new Set(ops.filter(latest).map(opKey));failedOps=failedOps.filter(op=>!keys.has(opKey(op)));storeRecovery()}
-async function persist(ops,{waitForServer=false}={}){
- if(!user||!cloud)throw Error('Sign in to save.');
- const byId=recordTables().byId,stamp=new Date().toISOString();
- const prepared=ops.map(op=>{const old=op.collection==='photos'?photos.get(op.id):byId.get(op.id),base=Object.hasOwn(op,'base')?op.base:old||null;let value=op.value;
-  if(!op.remove&&op.collection!=='photos'){if(value.deleted&&!base?.deleted&&!value.deletedAt)value={...value,deletedAt:stamp,updatedAt:stamp};validateRecordLimits(value);}
-  return {...op,base,value,token:crypto.randomUUID()};
- });
- const chunks=splitOperations(prepared);queuedGroups.push(...chunks);
- for(const op of prepared){latestOps.set(opKey(op),op.token);pendingOps.set(opKey(op),op);}
- failedOps=failedOps.filter(op=>!prepared.some(next=>opKey(next)===opKey(op)));storeRecovery();
- pending++;lastSyncError='';applyOps(prepared);scheduleRender({list:true,detail:true,status:true});
- const task=async()=>{let completed=0;try{for(const chunk of chunks){await waitForNetwork();await cloud.write(chunk);completed++;queuedGroups=queuedGroups.filter(group=>group!==chunk);for(const op of chunk)if(latest(op))pendingOps.delete(opKey(op));clearFailedOps(chunk);}return true}
- catch(err){const remainingGroups=chunks.slice(completed),remaining=remainingGroups.flat();queuedGroups=queuedGroups.filter(group=>!remainingGroups.includes(group));for(const op of remaining)if(latest(op))pendingOps.delete(opKey(op));replaceFailedOps(remaining);
- records=serverRecords.slice();photos=new Map(serverPhotos);markRecordsChanged();applyOps([...pendingOps.values()]);lastSyncError='Changes could not sync. '+(err.message||err.code||'Unknown error');toast(lastSyncError);throw err}
- finally{pending--;storeRecovery();scheduleRender({list:true,detail:true,status:true});}};
- const settled=writeTail.then(task);writeTail=settled.catch(()=>{});
- if(waitForServer)return settled;settled.catch(()=>{});return {queued:true};
+const usesLegacyPhoto = (r) =>
+  [r, ...Object.values(r).flatMap((v) => (Array.isArray(v) ? v : []))].some(
+    (item) => Array.isArray(item?.photos) && item.photos.some((photo) => typeof photo === "string"),
+  );
+async function initCloud() {
+  if (cloud) return cloud;
+  if (cloudPromise) return cloudPromise;
+  cloudPromise = (async () => {
+    try {
+      const { connect } = await import("./cloud.js?v=105-dev");
+      const config = DEFAULT_CONFIG;
+      cloud = await connect(config, trusted, {
+        auth(u) {
+          clipperAuthResolved = true;
+          user = u;
+          photoWatch = false;
+          if (!u) {
+            records = [];
+            photos.clear();
+            failedOps = [];
+            pendingOps.clear();
+            authGate();
+            return;
+          }
+          loadRecovery();
+          $("#gate").hidden = true;
+          $("#app").hidden = false;
+          loaded = false;
+          photoLoaded = false;
+          render();
+        },
+        snapshot(name, data, metadata) {
+          if (name === "records") lastSyncError = "";
+          if (name === "records") {
+            serverRecords = data.slice();
+            records = data.slice();
+            markRecordsChanged();
+            applyOps([...pendingOps.values()].filter((op) => op.collection !== "photos"));
+            loaded = true;
+            if (pendingShortcut) openShortcut();
+            if (!photoWatch && records.some(usesLegacyPhoto)) {
+              photoWatch = cloud ? (cloud.watchPhotos ? cloud.watchPhotos() : true) : false;
+              if (photoWatch) photoLoaded = false;
+            }
+            if (!photoWatch) photoLoaded = true;
+            if (!metadata.fromCache && !metadata.hasPendingWrites)
+              queueMicrotask(() => recipeInboxInitialSync());
+            if (metadata.hasPendingWrites)
+              lastSyncError = navigator.onLine
+                ? "Changes queued · waiting for Firebase"
+                : "Offline · changes queued";
+            else if (metadata.fromCache)
+              lastSyncError = navigator.onLine ? "Showing saved copy · connecting…" : "Offline · saved copy";
+          } else {
+            serverPhotos = new Map(data.map((p) => [p.id, p]));
+            photos = new Map(serverPhotos);
+            applyOps([...pendingOps.values()].filter((op) => op.collection === "photos"));
+            photoLoaded = true;
+          }
+          scheduleRender({ list: true, detail: true, status: true });
+        },
+        error(message) {
+          lastSyncError = message;
+          $("#gateStatus").textContent = message;
+          scheduleRender({ status: true });
+          if (user) toast(message);
+        },
+      });
+      return cloud;
+    } catch (err) {
+      cloudPromise = null;
+      $("#gateStatus").textContent = "Could not connect to Red Ridge. Check your connection and try again.";
+      throw err;
+    }
+  })();
+  return cloudPromise;
 }
-function applyOps(ops){let positions=null;const removed=new Set();for(const op of ops){if(op.collection==='photos'){if(op.remove)photos.delete(op.id);else photos.set(op.id,op.value);continue}if(!positions){positions=new Map();records.forEach((r,i)=>positions.has(r.id)||positions.set(r.id,i))}const idx=positions.get(op.id);if(op.remove){if(idx!==undefined)removed.add(op.id)}else{removed.delete(op.id);if(idx!==undefined)records[idx]=op.value;else positions.set(op.id,records.push(op.value)-1)}}if(removed.size)records=records.filter(r=>!removed.has(r.id));if(positions)markRecordsChanged()}
-const save=(r,options={})=>persist([{id:r.id,value:{...r,updatedAt:new Date().toISOString()},...(Object.hasOwn(options,'base')?{base:options.base}:{})}],options);
-function nav(){const buttons=$$('#nav [data-tab]');if(buttons.length){markActiveTab();placeNavIndicator();updateTodoBadge();return}$('#nav').innerHTML=Object.keys(titles).map(t=>`<button class="nav-tab ${t===tab?'active':''}" data-tab="${t}" ${t===tab?'aria-current="page"':''} style="--tab:${({recipes:'#ff9277',notes:'#c4a0eb',cars:'#85b9f2',todos:'#85c8d8',tools:'#a8d5a2',settings:'#ffd064'})[t]}">${navIcon(t)}<span>${titles[t]}</span>${t==='todos'?'<span class="nav-badge" hidden aria-hidden="true"></span>':''}</button>`).join('')+'<span class="nav-indicator" aria-hidden="true"></span>';placeNavIndicator();document.fonts?.ready.then(placeNavIndicator);updateTodoBadge();$$('#nav [data-tab]').forEach(b=>b.onclick=()=>{if(tab===b.dataset.tab&&!selected)return;const direction=tabDirection(tab,b.dataset.tab)||'back';tab=b.dataset.tab;filter='all';query='';selected=null;writeViewHistory();markActiveTab();withViewTransition(direction,render)})}
-function render(){
- cancelCategoryPaging();nav();
- const imageTools=tab==='tools',settings=tab==='settings',isUtility=imageTools||settings;
- document.documentElement.style.setProperty('--tab',({recipes:'#ff9277',notes:'#c4a0eb',cars:'#85b9f2',todos:'#85c8d8',tools:'#a8d5a2',settings:'#ffd064'})[tab]);
- $('#add').hidden=isUtility;
- if(!isUtility)$('#add').setAttribute('aria-label','Add '+(tab==='recipes'?(foodView==='ingredients'?'ingredient':'recipe entry'):({notes:'note',cars:'car',todos:'to-do'})[tab]));
- $('main').classList.toggle('todo-main',tab==='todos');$('main').dataset.tab=tab;$('main').dataset.foodView=foodView;
- $('#workspace').hidden=isUtility;$('#settings').hidden=!settings;$('#media-tools').hidden=!imageTools;
- $('#tools').hidden=isUtility||tab==='todos'||tab==='cars';$('#workspace').classList.toggle('single',tab==='todos');
- if(settings)renderSettings();else if(!imageTools){renderTools();renderList()}
- renderDetail();syncStatus();restoreListScroll();
+async function signIn() {
+  $("#signIn").disabled = true;
+  try {
+    const c = await initCloud();
+    await c.signIn();
+  } catch (err) {
+    $("#gateStatus").textContent =
+      err.code === "auth/unauthorized-domain"
+        ? "Add snowsences.github.io to Firebase Authentication → Authorized domains."
+        : `Sign-in did not finish. ${err.code || "Check your connection and try again."}`;
+  } finally {
+    $("#signIn").disabled = false;
+  }
 }
-function categoryTabs(){if(tab==='notes')return [['all','All notes'],['pinned','Pinned'],...noteCategories().map(category=>[categoryFilter('note',category),category])];if(tab==='recipes'&&foodView==='recipes')return [['all','All'],...RECIPE_CATEGORIES.map(category=>[categoryFilter('recipe',category),category])];return []}
-function setCategoryFilter(value){if(filter===value)return;cancelCategoryPaging();filter=value;writeViewHistory();renderTools();freshCategoryPage=true;renderList();restoreListScroll()}
-function centerActiveCategory(behavior='smooth'){const active=$('.category-tabs .chip.active'),tabsEl=active?.closest('.category-tabs');if(!active||!tabsEl)return;const left=Math.max(0,active.offsetLeft-(tabsEl.clientWidth-active.offsetWidth)/2);tabsEl.scrollTo({left,behavior})}
-function renderTools(){const previousTabsScroll=$('.category-tabs')?.scrollLeft;const chips=categoryTabs(),foodTabs=tab==='recipes'?`<div class="food-tabs" role="tablist" aria-label="Food"><button class="chip ${foodView==='recipes'?'active':''}" data-food-view="recipes" role="tab" aria-selected="${foodView==='recipes'}">Recipes</button><button class="chip ${foodView==='ingredients'?'active':''}" data-food-view="ingredients" role="tab" aria-selected="${foodView==='ingredients'}">Ingredients</button></div>`:'';const searchLabel=tab==='recipes'?(foodView==='ingredients'?'ingredients':'recipes'):titles[tab].toLowerCase();$('#tools').innerHTML=(tab==='todos'||tab==='cars')?'':`${foodTabs}<input class="search" type="search" placeholder="Search ${searchLabel}" aria-label="Search ${searchLabel}" value="${e(query)}">${chips.length?`<div class="chips category-tabs" role="tablist" aria-label="${tab==='notes'?'Note':'Recipe'} categories">${chips.map(([v,l])=>`<button class="chip ${filter===v?'active':''}" data-filter="${e(v)}" role="tab" aria-selected="${filter===v}">${e(l)}</button>`).join('')}</div>`:''}${tab==='recipes'&&foodView==='ingredients'?'<button class="secondary manage-tags" id="manageTags">Manage tags</button>':''}`;const search=$('.search');if(search)search.oninput=ev=>{query=ev.target.value;writeViewHistory(true);clearTimeout(searchTimer);searchTimer=setTimeout(renderList,120)};$$('#tools button[data-food-view]').forEach(button=>button.onclick=()=>{if(foodView===button.dataset.foodView&&!selected)return;const direction=tabDirection(tab,tab,foodView,button.dataset.foodView)||'back';foodView=button.dataset.foodView;filter='all';query='';selected=null;writeViewHistory();withViewTransition(direction,render)});$$('[data-filter]').forEach(button=>button.onclick=()=>setCategoryFilter(button.dataset.filter));const tabsEl=$('.category-tabs');if(tabsEl&&previousTabsScroll)tabsEl.scrollLeft=previousTabsScroll;if(tabsEl)requestAnimationFrame(()=>centerActiveCategory());$('#manageTags')?.addEventListener('click',manageIngredientTags)}
-function standardListMarkup(activeFilter=filter){
- let rows=listType(({recipes:'recipe',notes:'note',cars:'car'})[tab]);
- if(tab==='notes')rows=rows.filter(r=>(activeFilter==='all'||(activeFilter==='pinned'&&r.pinned)||(activeFilter.startsWith('note:')&&noteCategory(r)===filteredCategory(activeFilter)))).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||noteUpdatedAt(b).localeCompare(noteUpdatedAt(a))||alpha(a,b));
- else if(tab==='cars')rows.sort((a,b)=>Number(a.status==='past')-Number(b.status==='past')||String(carOwnershipDate(b)).localeCompare(String(carOwnershipDate(a)))||alpha(a,b));
- else{if(activeFilter.startsWith('recipe:'))rows=rows.filter(r=>recipeCategory(r)===filteredCategory(activeFilter));rows.sort(byDate)}
- if(query){const q=query.toLowerCase();rows=rows.filter(r=>tab==='notes'?noteSearchText(r).toLowerCase().includes(q):tab==='recipes'?[r.title,...(r.recipeIngredients||[]).map(item=>ingredientName(item.ingredientId))].join('\n').toLowerCase().includes(q):[r.title,r.year,r.make,r.model,r.owner,r.vin].join('\n').toLowerCase().includes(q))}
- if(!rows.length)return {empty:true,markup:`<div class="empty"><h2>${query?'No matches':({recipes:'What did you cook?',notes:'Make a little space.',cars:'Your garage starts here.'})[tab]}</h2><p>${query?'Try a different search.':({recipes:'Keep the ingredients, the good bits, and what you’d change next time.',notes:'Keep something useful.',cars:'Add a current car or a car you used to own.'})[tab]}</p>${query?'':'<button class="primary" id="emptyAdd">Add your first entry</button>'}</div>`};
- return {empty:false,markup:rows.map((r,i)=>{const divider=tab==='cars'&&r.status==='past'&&(i===0||rows[i-1].status!=='past')?'<h2 class="section-label">Previously owned</h2>':'';let meta=tab==='recipes'?[recipeCategory(r),dateLabel(r.date)].filter(Boolean).join(' • '):tab==='notes'?[noteCategory(r),noteUpdatedLabel(r)].filter(Boolean).join(' • '):[r.year,r.make,r.model].filter(Boolean).join(' ');const thumb=tab==='recipes'?photoSource(recipeCover(r),'tiny'):r.photos?.map(photo=>photoSource(photo,'tiny')).find(Boolean),bandColor=tab==='recipes'?recipeCardColor(i,rows.length):tab==='notes'?noteCardColor(i,rows.length):PALETTES[tab][Math.min(i,PALETTES[tab].length-1)];if(tab==='cars'){const cover=carCover(r),coverUrl=photoSource(cover,'thumb');return `${divider}<button class="car-card" data-open="${e(r.id)}"><span class="car-card-photo">${coverUrl?`<img src="${e(coverUrl)}" alt="${e(title(r))}" loading="lazy" decoding="async">`:`<span class="car-photo-placeholder">${icon('cars')}<span>Add a cover photo</span></span>`}${r.photos?.length?`<span class="photo-count">${r.photos.length} photo${r.photos.length===1?'':'s'}</span>`:''}</span><span class="car-card-copy"><strong>${e(title(r))}</strong><span>${e(meta)}</span>${r.owner?`<span class="small">${e(r.owner)}</span>`:''}</span></button>`}return `${divider}<button class="band ${isNoteHub(r)?'note-hub-band':''}" data-open="${e(r.id)}" style="${typeof bandColor=='string'?`--band:${bandColor}`:`--band-top:${bandColor.top};--band-bottom:${bandColor.bottom}`}"><span class="copy"><strong>${r.pinned?pinIcon:''}${e(title(r))}</strong><span class="meta">${e(meta)}</span></span>${thumb?`<img class="thumb" src="${e(thumb)}" alt="" loading="lazy" decoding="async" draggable="false">`:''}</button>`}).join('')};
+$("#signIn").onclick = signIn;
+const opKey = (op) => `${op.collection || "records"}:${op.id}`;
+const recoveryKey = "red-ridge-recovery-v1",
+  pendingOps = new Map(),
+  latestOps = new Map();
+let writeTail = Promise.resolve(),
+  queuedGroups = [],
+  recoveryStorageError = false,
+  serverRecords = [],
+  serverPhotos = new Map();
+function storeRecovery() {
+  if (!trusted) return;
+  try {
+    localStorage.setItem(recoveryKey, JSON.stringify({ failed: failedOps, queued: queuedGroups }));
+    recoveryStorageError = false;
+  } catch {
+    recoveryStorageError = true;
+    toast("Recovery storage is full. Keep Red Ridge open and export rejected changes.");
+  }
 }
-function renderList(){if(tab==='settings'||tab==='tools'||$('#app').hidden)return;if(!loaded){const shape=tab==='cars'?'cars':tab==='recipes'&&foodView==='ingredients'?'ingredients':tab==='todos'?'todos':tab==='recipes'?'recipes':'notes';commitList(`<div class="list-skeleton skeleton-${shape}" role="status" aria-label="Loading your journal">${'<span><i></i><b></b><em></em></span>'.repeat(6)}</div>`);return}if(tab==='todos'){renderTodos();return}if(tab==='recipes'&&foodView==='ingredients'){renderIngredientList();return}const result=standardListMarkup();const changed=commitList(result.markup);if(result.empty&&changed)$('#emptyAdd')?.addEventListener('click',()=>tab==='notes'?openNoteCreator():openEditor())}
-function renderIngredientList(){let rows=ingredients().filter(item=>!item.hidden);if(query){const q=query.toLowerCase();rows=rows.filter(item=>[item.title,...(item.aliases||[]),...ingredientTagNames(item),plainRichText(item.body,item.richText),item.substitutes||''].join('\n').toLowerCase().includes(q))}if(!rows.length){const changed=commitList(`<div class="empty"><h2>${query?'No matches':'Build your ingredient library.'}</h2><p>${query?'Try a different search.':'Add ingredients once, then reuse them across recipes.'}</p>${query?'':'<button class="primary" id="emptyAdd">Add your first ingredient</button>'}</div>`);if(changed)$('#emptyAdd')?.addEventListener('click',()=>openEditor(null,'ingredient'));return}commitList(`<div class="ingredient-grid">${rows.map(item=>{const cover=ingredientCover(item),coverUrl=photoSource(cover,'thumb'),tags=ingredientTagNames(item);return `<button class="ingredient-card" data-open="${e(item.id)}"><span class="ingredient-card-photo">${coverUrl?`<img src="${e(coverUrl)}" alt="${e(item.title)}" loading="lazy" decoding="async">`:`<span class="ingredient-photo-placeholder ingredient-photo-drop" data-ingredient-photo-drop="${e(item.id)}" ${ingredientTile(item)}>Drop photo here</span>`}</span><span class="ingredient-card-copy"><strong>${e(item.title)}</strong>${tags.length?`<span>${e(tags.join(' · '))}</span>`:''}</span></button>`}).join('')}</div>`)}
-let suppressListClickUntil=0,categorySwipe=null,categoryPagingToken=0;
-function hubSearchTab(note,value){const q=String(value||'').toLowerCase();if(!q)return '';if(noteKind(note)==='homeManual'){if(flattenHubText(note.homeHistory).join(' ').toLowerCase().includes(q))return'maintenance';if(flattenHubText(note.homeContacts).join(' ').toLowerCase().includes(q))return'contacts';return'items'}if(noteKind(note)==='packing')return '';const guide=hubArray(note,'photoGuides').find(item=>flattenHubText(item).join(' ').toLowerCase().includes(q));return guide?`guide:${guide.id}`:''}
-function handleListOpen(event){if(performance.now()<suppressListClickUntil){event.preventDefault();event.stopPropagation();return}const list=$('#list'),button=event.target.closest?.('[data-open]');if(!button||!list.contains(button))return;event.preventDefault();event.stopPropagation();const closing=selected===button.dataset.open;selected=closing?null:button.dataset.open;if(!closing){const opened=get(selected);if(isNoteHub(opened)&&query)hubState(opened).tab=hubSearchTab(opened,query)}writeViewHistory();list.querySelectorAll('[data-open].selected').forEach(item=>item.classList.remove('selected'));if(!closing)button.classList.add('selected');withViewTransition(closing?'back':'forward',()=>{try{renderDetail()}catch(error){console.error(error);toast('This entry could not be opened. Reload the app and try again.')}if(!closing&&matchMedia('(max-width:680px)').matches)scrollTo(0,0);if(closing)restoreListScroll()})}
+function loadRecovery() {
+  if (!trusted) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(recoveryKey) || "[]");
+    const valid = (op) => op && typeof op.id === "string" && op.token && (op.remove || op.value);
+    if (Array.isArray(saved)) failedOps = saved.filter(valid);
+    else {
+      failedOps = (saved.failed || []).filter(valid);
+      queuedGroups = (saved.queued || []).filter((group) => Array.isArray(group) && group.every(valid));
+      for (const group of queuedGroups)
+        for (const op of group) {
+          latestOps.set(opKey(op), op.token);
+          pendingOps.set(opKey(op), op);
+        }
+      if (queuedGroups.length) resumeRecoveredWrites();
+    }
+  } catch {
+    toast("Could not read the local recovery queue. Export a backup before editing.");
+  }
+}
+function waitForNetwork() {
+  return navigator.onLine
+    ? Promise.resolve()
+    : new Promise((resolve) => window.addEventListener("online", resolve, { once: true }));
+}
+function resumeRecoveredWrites() {
+  const groups = queuedGroups.slice();
+  pending++;
+  const task = async () => {
+    try {
+      for (const group of groups) {
+        try {
+          await waitForNetwork();
+          await cloud.write(group);
+          clearFailedOps(group);
+        } catch (err) {
+          replaceFailedOps(group);
+          lastSyncError = err.message || "Recovered changes could not sync";
+        } finally {
+          queuedGroups = queuedGroups.filter((g) => g !== group);
+          for (const op of group) if (latest(op)) pendingOps.delete(opKey(op));
+          storeRecovery();
+        }
+      }
+    } finally {
+      pending--;
+      scheduleRender({ list: true, detail: true, status: true });
+    }
+  };
+  const ready = async () => {
+    while (!cloud || !loaded || !user) await new Promise((resolve) => setTimeout(resolve, 200));
+    await task();
+  };
+  writeTail = writeTail.then(ready).catch(() => {});
+}
+function latest(op) {
+  return latestOps.get(opKey(op)) === op.token;
+}
+function replaceFailedOps(ops) {
+  const current = ops.filter(latest),
+    keys = new Set(current.map(opKey));
+  failedOps = failedOps.filter((op) => !keys.has(opKey(op))).concat(current);
+  storeRecovery();
+}
+function clearFailedOps(ops) {
+  const keys = new Set(ops.filter(latest).map(opKey));
+  failedOps = failedOps.filter((op) => !keys.has(opKey(op)));
+  storeRecovery();
+}
+async function persist(ops, { waitForServer = false } = {}) {
+  if (!user || !cloud) throw Error("Sign in to save.");
+  const byId = recordTables().byId,
+    stamp = new Date().toISOString();
+  const prepared = ops.map((op) => {
+    const old = op.collection === "photos" ? photos.get(op.id) : byId.get(op.id),
+      base = Object.hasOwn(op, "base") ? op.base : old || null;
+    let value = op.value;
+    if (!op.remove && op.collection !== "photos") {
+      if (value.deleted && !base?.deleted && !value.deletedAt)
+        value = { ...value, deletedAt: stamp, updatedAt: stamp };
+      validateRecordLimits(value);
+    }
+    return { ...op, base, value, token: crypto.randomUUID() };
+  });
+  const chunks = splitOperations(prepared);
+  queuedGroups.push(...chunks);
+  for (const op of prepared) {
+    latestOps.set(opKey(op), op.token);
+    pendingOps.set(opKey(op), op);
+  }
+  failedOps = failedOps.filter((op) => !prepared.some((next) => opKey(next) === opKey(op)));
+  storeRecovery();
+  pending++;
+  lastSyncError = "";
+  applyOps(prepared);
+  scheduleRender({ list: true, detail: true, status: true });
+  const task = async () => {
+    let completed = 0;
+    try {
+      for (const chunk of chunks) {
+        await waitForNetwork();
+        await cloud.write(chunk);
+        completed++;
+        queuedGroups = queuedGroups.filter((group) => group !== chunk);
+        for (const op of chunk) if (latest(op)) pendingOps.delete(opKey(op));
+        clearFailedOps(chunk);
+      }
+      return true;
+    } catch (err) {
+      const remainingGroups = chunks.slice(completed),
+        remaining = remainingGroups.flat();
+      queuedGroups = queuedGroups.filter((group) => !remainingGroups.includes(group));
+      for (const op of remaining) if (latest(op)) pendingOps.delete(opKey(op));
+      replaceFailedOps(remaining);
+      records = serverRecords.slice();
+      photos = new Map(serverPhotos);
+      markRecordsChanged();
+      applyOps([...pendingOps.values()]);
+      lastSyncError = "Changes could not sync. " + (err.message || err.code || "Unknown error");
+      toast(lastSyncError);
+      throw err;
+    } finally {
+      pending--;
+      storeRecovery();
+      scheduleRender({ list: true, detail: true, status: true });
+    }
+  };
+  const settled = writeTail.then(task);
+  writeTail = settled.catch(() => {});
+  if (waitForServer) return settled;
+  settled.catch(() => {});
+  return { queued: true };
+}
+function applyOps(ops) {
+  let positions = null;
+  const removed = new Set();
+  for (const op of ops) {
+    if (op.collection === "photos") {
+      if (op.remove) photos.delete(op.id);
+      else photos.set(op.id, op.value);
+      continue;
+    }
+    if (!positions) {
+      positions = new Map();
+      records.forEach((r, i) => positions.has(r.id) || positions.set(r.id, i));
+    }
+    const idx = positions.get(op.id);
+    if (op.remove) {
+      if (idx !== undefined) removed.add(op.id);
+    } else {
+      removed.delete(op.id);
+      if (idx !== undefined) records[idx] = op.value;
+      else positions.set(op.id, records.push(op.value) - 1);
+    }
+  }
+  if (removed.size) records = records.filter((r) => !removed.has(r.id));
+  if (positions) markRecordsChanged();
+}
+const save = (r, options = {}) =>
+  persist(
+    [
+      {
+        id: r.id,
+        value: { ...r, updatedAt: new Date().toISOString() },
+        ...(Object.hasOwn(options, "base") ? { base: options.base } : {}),
+      },
+    ],
+    options,
+  );
+function nav() {
+  const buttons = $$("#nav [data-tab]");
+  if (buttons.length) {
+    markActiveTab();
+    placeNavIndicator();
+    updateTodoBadge();
+    return;
+  }
+  $("#nav").innerHTML =
+    Object.keys(titles)
+      .map(
+        (t) =>
+          `<button class="nav-tab ${t === tab ? "active" : ""}" data-tab="${t}" ${t === tab ? 'aria-current="page"' : ""} style="--tab:${{ recipes: "#ff9277", notes: "#c4a0eb", cars: "#85b9f2", todos: "#85c8d8", tools: "#a8d5a2", settings: "#ffd064" }[t]}">${navIcon(t)}<span>${titles[t]}</span>${t === "todos" ? '<span class="nav-badge" hidden aria-hidden="true"></span>' : ""}</button>`,
+      )
+      .join("") + '<span class="nav-indicator" aria-hidden="true"></span>';
+  placeNavIndicator();
+  document.fonts?.ready.then(placeNavIndicator);
+  updateTodoBadge();
+  $$("#nav [data-tab]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        if (tab === b.dataset.tab && !selected) return;
+        const direction = tabDirection(tab, b.dataset.tab) || "back";
+        tab = b.dataset.tab;
+        filter = "all";
+        query = "";
+        selected = null;
+        writeViewHistory();
+        markActiveTab();
+        withViewTransition(direction, render);
+      }),
+  );
+}
+function render() {
+  cancelCategoryPaging();
+  nav();
+  const imageTools = tab === "tools",
+    settings = tab === "settings",
+    isUtility = imageTools || settings;
+  document.documentElement.style.setProperty(
+    "--tab",
+    {
+      recipes: "#ff9277",
+      notes: "#c4a0eb",
+      cars: "#85b9f2",
+      todos: "#85c8d8",
+      tools: "#a8d5a2",
+      settings: "#ffd064",
+    }[tab],
+  );
+  $("#add").hidden = isUtility;
+  if (!isUtility)
+    $("#add").setAttribute(
+      "aria-label",
+      "Add " +
+        (tab === "recipes"
+          ? foodView === "ingredients"
+            ? "ingredient"
+            : "recipe entry"
+          : { notes: "note", cars: "car", todos: "to-do" }[tab]),
+    );
+  $("main").classList.toggle("todo-main", tab === "todos");
+  $("main").dataset.tab = tab;
+  $("main").dataset.foodView = foodView;
+  $("#workspace").hidden = isUtility;
+  $("#settings").hidden = !settings;
+  $("#media-tools").hidden = !imageTools;
+  if (imageTools) loadMediaTools().catch(() => {});
+  $("#tools").hidden = isUtility || tab === "todos" || tab === "cars";
+  $("#workspace").classList.toggle("single", tab === "todos");
+  if (settings) renderSettings();
+  else if (!imageTools) {
+    renderTools();
+    renderList();
+  }
+  renderDetail();
+  syncStatus();
+  restoreListScroll();
+}
+function categoryTabs() {
+  if (tab === "notes")
+    return [
+      ["all", "All notes"],
+      ["pinned", "Pinned"],
+      ...noteCategories().map((category) => [categoryFilter("note", category), category]),
+    ];
+  if (tab === "recipes" && foodView === "recipes")
+    return [
+      ["all", "All"],
+      ...RECIPE_CATEGORIES.map((category) => [categoryFilter("recipe", category), category]),
+    ];
+  return [];
+}
+function setCategoryFilter(value) {
+  if (filter === value) return;
+  cancelCategoryPaging();
+  filter = value;
+  writeViewHistory();
+  renderTools();
+  freshCategoryPage = true;
+  renderList();
+  restoreListScroll();
+}
+function centerActiveCategory(behavior = "smooth") {
+  const active = $(".category-tabs .chip.active"),
+    tabsEl = active?.closest(".category-tabs");
+  if (!active || !tabsEl) return;
+  const left = Math.max(0, active.offsetLeft - (tabsEl.clientWidth - active.offsetWidth) / 2);
+  tabsEl.scrollTo({ left, behavior });
+}
+function renderTools() {
+  const previousTabsScroll = $(".category-tabs")?.scrollLeft;
+  const chips = categoryTabs(),
+    foodTabs =
+      tab === "recipes"
+        ? `<div class="food-tabs" role="tablist" aria-label="Food"><button class="chip ${foodView === "recipes" ? "active" : ""}" data-food-view="recipes" role="tab" aria-selected="${foodView === "recipes"}">Recipes</button><button class="chip ${foodView === "ingredients" ? "active" : ""}" data-food-view="ingredients" role="tab" aria-selected="${foodView === "ingredients"}">Ingredients</button></div>`
+        : "";
+  const searchLabel =
+    tab === "recipes" ? (foodView === "ingredients" ? "ingredients" : "recipes") : titles[tab].toLowerCase();
+  $("#tools").innerHTML =
+    tab === "todos" || tab === "cars"
+      ? ""
+      : `${foodTabs}<input class="search" type="search" placeholder="Search ${searchLabel}" aria-label="Search ${searchLabel}" value="${e(query)}">${chips.length ? `<div class="chips category-tabs" role="tablist" aria-label="${tab === "notes" ? "Note" : "Recipe"} categories">${chips.map(([v, l]) => `<button class="chip ${filter === v ? "active" : ""}" data-filter="${e(v)}" role="tab" aria-selected="${filter === v}">${e(l)}</button>`).join("")}</div>` : ""}${tab === "recipes" && foodView === "ingredients" ? '<button class="secondary manage-tags" id="manageTags">Manage tags</button>' : ""}`;
+  const search = $(".search");
+  if (search)
+    search.oninput = (ev) => {
+      query = ev.target.value;
+      writeViewHistory(true);
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(renderList, 120);
+    };
+  $$("#tools button[data-food-view]").forEach(
+    (button) =>
+      (button.onclick = () => {
+        if (foodView === button.dataset.foodView && !selected) return;
+        const direction = tabDirection(tab, tab, foodView, button.dataset.foodView) || "back";
+        foodView = button.dataset.foodView;
+        filter = "all";
+        query = "";
+        selected = null;
+        writeViewHistory();
+        withViewTransition(direction, render);
+      }),
+  );
+  $$("[data-filter]").forEach((button) => (button.onclick = () => setCategoryFilter(button.dataset.filter)));
+  const tabsEl = $(".category-tabs");
+  if (tabsEl && previousTabsScroll) tabsEl.scrollLeft = previousTabsScroll;
+  if (tabsEl) requestAnimationFrame(() => centerActiveCategory());
+  $("#manageTags")?.addEventListener("click", manageIngredientTags);
+}
+function standardListMarkup(activeFilter = filter) {
+  let rows = listType({ recipes: "recipe", notes: "note", cars: "car" }[tab]);
+  if (tab === "notes")
+    rows = rows
+      .filter(
+        (r) =>
+          activeFilter === "all" ||
+          (activeFilter === "pinned" && r.pinned) ||
+          (activeFilter.startsWith("note:") && noteCategory(r) === filteredCategory(activeFilter)),
+      )
+      .sort(
+        (a, b) =>
+          Number(!!b.pinned) - Number(!!a.pinned) ||
+          noteUpdatedAt(b).localeCompare(noteUpdatedAt(a)) ||
+          alpha(a, b),
+      );
+  else if (tab === "cars")
+    rows.sort(
+      (a, b) =>
+        Number(a.status === "past") - Number(b.status === "past") ||
+        String(carOwnershipDate(b)).localeCompare(String(carOwnershipDate(a))) ||
+        alpha(a, b),
+    );
+  else {
+    if (activeFilter.startsWith("recipe:"))
+      rows = rows.filter((r) => recipeCategory(r) === filteredCategory(activeFilter));
+    rows.sort(byDate);
+  }
+  if (query) {
+    const q = query.toLowerCase();
+    rows = rows.filter((r) =>
+      tab === "notes"
+        ? noteSearchText(r).toLowerCase().includes(q)
+        : tab === "recipes"
+          ? [r.title, ...(r.recipeIngredients || []).map((item) => ingredientName(item.ingredientId))]
+              .join("\n")
+              .toLowerCase()
+              .includes(q)
+          : [r.title, r.year, r.make, r.model, r.owner, r.vin].join("\n").toLowerCase().includes(q),
+    );
+  }
+  if (!rows.length)
+    return {
+      empty: true,
+      markup: `<div class="empty"><h2>${query ? "No matches" : { recipes: "What did you cook?", notes: "Make a little space.", cars: "Your garage starts here." }[tab]}</h2><p>${query ? "Try a different search." : { recipes: "Keep the ingredients, the good bits, and what you’d change next time.", notes: "Keep something useful.", cars: "Add a current car or a car you used to own." }[tab]}</p>${query ? "" : '<button class="primary" id="emptyAdd">Add your first entry</button>'}</div>`,
+    };
+  return {
+    empty: false,
+    markup: rows
+      .map((r, i) => {
+        const divider =
+          tab === "cars" && r.status === "past" && (i === 0 || rows[i - 1].status !== "past")
+            ? '<h2 class="section-label">Previously owned</h2>'
+            : "";
+        let meta =
+          tab === "recipes"
+            ? [recipeCategory(r), dateLabel(r.date)].filter(Boolean).join(" • ")
+            : tab === "notes"
+              ? [noteCategory(r), noteUpdatedLabel(r)].filter(Boolean).join(" • ")
+              : [r.year, r.make, r.model].filter(Boolean).join(" ");
+        const thumb =
+            tab === "recipes"
+              ? photoSource(recipeCover(r), "tiny")
+              : r.photos?.map((photo) => photoSource(photo, "tiny")).find(Boolean),
+          bandColor =
+            tab === "recipes"
+              ? recipeCardColor(i, rows.length)
+              : tab === "notes"
+                ? noteCardColor(i, rows.length)
+                : PALETTES[tab][Math.min(i, PALETTES[tab].length - 1)];
+        if (tab === "cars") {
+          const cover = carCover(r),
+            coverUrl = photoSource(cover, "thumb");
+          return `${divider}<button class="car-card" data-open="${e(r.id)}"><span class="car-card-photo">${coverUrl ? `<img src="${e(coverUrl)}" alt="${e(title(r))}" loading="lazy" decoding="async">` : `<span class="car-photo-placeholder">${icon("cars")}<span>Add a cover photo</span></span>`}${r.photos?.length ? `<span class="photo-count">${r.photos.length} photo${r.photos.length === 1 ? "" : "s"}</span>` : ""}</span><span class="car-card-copy"><strong>${e(title(r))}</strong><span>${e(meta)}</span>${r.owner ? `<span class="small">${e(r.owner)}</span>` : ""}</span></button>`;
+        }
+        return `${divider}<button class="band ${isNoteHub(r) ? "note-hub-band" : ""}" data-open="${e(r.id)}" style="${typeof bandColor == "string" ? `--band:${bandColor}` : `--band-top:${bandColor.top};--band-bottom:${bandColor.bottom}`}"><span class="copy"><strong>${r.pinned ? pinIcon : ""}${e(title(r))}</strong><span class="meta">${e(meta)}</span></span>${thumb ? `<img class="thumb" src="${e(thumb)}" alt="" loading="lazy" decoding="async" draggable="false">` : ""}</button>`;
+      })
+      .join(""),
+  };
+}
+function renderList() {
+  if (tab === "settings" || tab === "tools" || $("#app").hidden) return;
+  if (!loaded) {
+    const shape =
+      tab === "cars"
+        ? "cars"
+        : tab === "recipes" && foodView === "ingredients"
+          ? "ingredients"
+          : tab === "todos"
+            ? "todos"
+            : tab === "recipes"
+              ? "recipes"
+              : "notes";
+    commitList(
+      `<div class="list-skeleton skeleton-${shape}" role="status" aria-label="Loading your journal">${"<span><i></i><b></b><em></em></span>".repeat(6)}</div>`,
+    );
+    return;
+  }
+  if (tab === "todos") {
+    renderTodos();
+    return;
+  }
+  if (tab === "recipes" && foodView === "ingredients") {
+    renderIngredientList();
+    return;
+  }
+  const result = standardListMarkup();
+  const changed = commitList(result.markup);
+  if (result.empty && changed)
+    $("#emptyAdd")?.addEventListener("click", () => (tab === "notes" ? openNoteCreator() : openEditor()));
+}
+function renderIngredientList() {
+  let rows = ingredients().filter((item) => !item.hidden);
+  if (query) {
+    const q = query.toLowerCase();
+    rows = rows.filter((item) =>
+      [
+        item.title,
+        ...(item.aliases || []),
+        ...ingredientTagNames(item),
+        plainRichText(item.body, item.richText),
+        item.substitutes || "",
+      ]
+        .join("\n")
+        .toLowerCase()
+        .includes(q),
+    );
+  }
+  if (!rows.length) {
+    const changed = commitList(
+      `<div class="empty"><h2>${query ? "No matches" : "Build your ingredient library."}</h2><p>${query ? "Try a different search." : "Add ingredients once, then reuse them across recipes."}</p>${query ? "" : '<button class="primary" id="emptyAdd">Add your first ingredient</button>'}</div>`,
+    );
+    if (changed) $("#emptyAdd")?.addEventListener("click", () => openEditor(null, "ingredient"));
+    return;
+  }
+  commitList(
+    `<div class="ingredient-grid">${rows
+      .map((item) => {
+        const cover = ingredientCover(item),
+          coverUrl = photoSource(cover, "thumb"),
+          tags = ingredientTagNames(item);
+        return `<button class="ingredient-card" data-open="${e(item.id)}"><span class="ingredient-card-photo">${coverUrl ? `<img src="${e(coverUrl)}" alt="${e(item.title)}" loading="lazy" decoding="async">` : `<span class="ingredient-photo-placeholder ingredient-photo-drop" data-ingredient-photo-drop="${e(item.id)}" ${ingredientTile(item)}>Drop photo here</span>`}</span><span class="ingredient-card-copy"><strong>${e(item.title)}</strong>${tags.length ? `<span>${e(tags.join(" · "))}</span>` : ""}</span></button>`;
+      })
+      .join("")}</div>`,
+  );
+}
+let suppressListClickUntil = 0,
+  categorySwipe = null,
+  categoryPagingToken = 0;
+function hubSearchTab(note, value) {
+  const q = String(value || "").toLowerCase();
+  if (!q) return "";
+  if (noteKind(note) === "homeManual") {
+    if (flattenHubText(note.homeHistory).join(" ").toLowerCase().includes(q)) return "maintenance";
+    if (flattenHubText(note.homeContacts).join(" ").toLowerCase().includes(q)) return "contacts";
+    return "items";
+  }
+  if (noteKind(note) === "packing") return "";
+  const guide = hubArray(note, "photoGuides").find((item) =>
+    flattenHubText(item).join(" ").toLowerCase().includes(q),
+  );
+  return guide ? `guide:${guide.id}` : "";
+}
+function handleListOpen(event) {
+  if (performance.now() < suppressListClickUntil) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  const list = $("#list"),
+    button = event.target.closest?.("[data-open]");
+  if (!button || !list.contains(button)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const closing = selected === button.dataset.open;
+  selected = closing ? null : button.dataset.open;
+  if (!closing) {
+    const opened = get(selected);
+    if (isNoteHub(opened) && query) hubState(opened).tab = hubSearchTab(opened, query);
+  }
+  writeViewHistory();
+  list.querySelectorAll("[data-open].selected").forEach((item) => item.classList.remove("selected"));
+  if (!closing) button.classList.add("selected");
+  withViewTransition(closing ? "back" : "forward", () => {
+    try {
+      renderDetail();
+    } catch (error) {
+      console.error(error);
+      toast("This entry could not be opened. Reload the app and try again.");
+    }
+    if (!closing && matchMedia("(max-width:680px)").matches) scrollTo(0, 0);
+    if (closing) restoreListScroll();
+  });
+}
 // Slides list <-> detail where the View Transitions API exists; elsewhere, or with reduced motion, it just updates.
 // Motion tokens mirror the CSS custom properties (--ease-out, --motion-*).
-const EASE_OUT='cubic-bezier(.2,.8,.2,1)',EASE_IN='cubic-bezier(.4,0,1,1)';let transitionToken=0,activeViewTransition=null;
-function reducedMotion(){return matchMedia('(prefers-reduced-motion:reduce)').matches}
-function inViewTransition(){return !!document.documentElement.dataset.transition}
+const EASE_OUT = "cubic-bezier(.2,.8,.2,1)",
+  EASE_IN = "cubic-bezier(.4,0,1,1)";
+let transitionToken = 0,
+  activeViewTransition = null;
+function reducedMotion() {
+  return matchMedia("(prefers-reduced-motion:reduce)").matches;
+}
+function inViewTransition() {
+  return !!document.documentElement.dataset.transition;
+}
 // data-transition picks the CSS for each kind: forward/back (detail), tab-next/tab-prev, photo-open/photo-close.
-function withViewTransition(direction,update){const root=document.documentElement;if(activeViewTransition){transitionToken++;activeViewTransition.skipTransition?.();activeViewTransition=null;delete root.dataset.transition;update();return Promise.resolve()}if(!document.startViewTransition||document.hidden||reducedMotion()||document.getElementsByTagName('*').length>4000)return Promise.resolve(update());const token=++transitionToken;root.dataset.transition=direction;const transition=document.startViewTransition(update);activeViewTransition=transition;const clean=()=>{if(activeViewTransition===transition)activeViewTransition=null;if(transitionToken===token)delete root.dataset.transition};transition.finished.then(clean,clean);return transition.finished.catch(()=>{})}
-const TAB_ORDER=()=>Object.keys(titles);
-function tabDirection(fromTab,toTab,fromFood=foodView,toFood=foodView){if(fromTab!==toTab){const order=TAB_ORDER();return order.indexOf(toTab)>order.indexOf(fromTab)?'tab-next':'tab-prev'}if(fromFood!==toFood)return toFood==='ingredients'?'tab-next':'tab-prev';return ''}
-function markActiveTab(){for(const b of $$('#nav [data-tab]')){const active=b.dataset.tab===tab;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}}
-function placeNavIndicator(){const bar=$('#nav .nav-indicator'),active=$('#nav .nav-tab.active');if(!bar)return;if(!active||!active.offsetWidth){bar.style.opacity='0';return}bar.style.opacity='';bar.style.width=`${Math.max(0,active.offsetWidth-36)}px`;bar.style.transform=`translateX(${active.offsetLeft+18}px)`;if(!bar.classList.contains('ready'))requestAnimationFrame(()=>bar.classList.add('ready'))}
-// Rows that stay slide to their new place; new rows fade up with a short stagger.
-function animateListChanges(list,before){let entering=0;const viewport=innerHeight;for(const node of list.children){const rect=node.getBoundingClientRect();if(rect.bottom<0||rect.top>viewport)continue;const oldTop=before.get(node);if(oldTop===undefined)node.animate([{opacity:0},{opacity:1}],{duration:200,delay:Math.min(entering++,9)*14,easing:EASE_OUT,fill:'backwards'});else if(Math.abs(oldTop-rect.top)>.5)node.animate([{transform:`translateY(${oldTop-rect.top}px)`},{transform:'none'}],{duration:260,easing:EASE_OUT})}}
-function categoryCards(page=categoryPageRoot()){return [...page.querySelectorAll(':scope > .band')].filter(card=>{const rect=card.getBoundingClientRect();return rect.bottom>0&&rect.top<innerHeight})}
-function stageCategoryCards(page){if(reducedMotion())return;for(const card of categoryCards(page))card.style.opacity='.97'}
-function animateCategoryCards(page=categoryPageRoot()){if(reducedMotion()||!page?.animate)return;const cards=categoryCards(page);cards.forEach((card,index)=>{const animation=card.animate([{opacity:.97},{opacity:1}],{duration:200,delay:Math.min(index,9)*14,easing:EASE_OUT,fill:'both'}),clean=()=>{card.style.opacity='';animation.cancel()};animation.finished.then(clean,clean)})}
-function collapseThen(element,action){if(!element?.animate||reducedMotion()){action();return}const height=element.offsetHeight;element.style.overflow='hidden';element.style.pointerEvents='none';element.animate([{height:`${height}px`,opacity:1},{height:'0px',opacity:0,paddingTop:'0px',paddingBottom:'0px',marginTop:'0px',marginBottom:'0px'}],{duration:200,easing:EASE_IN,fill:'forwards'}).finished.then(action,action)}
-let lastBadgeCount=null;
-function celebrateTodosCleared(button){if(reducedMotion()||!button)return;button.classList.add('nav-cleared');button.querySelector('.nav-icon')?.animate?.([{transform:'scale(1) rotate(0)'},{transform:'scale(1.3) rotate(-8deg)'},{transform:'scale(1) rotate(0)'}],{duration:520,easing:EASE_OUT});navigator.vibrate?.([10,60,14]);setTimeout(()=>button.classList.remove('nav-cleared'),1200)}
-function categorySwipeEligible(event){return matchMedia('(max-width:680px)').matches&&!selected&&categoryTabs().length>1&&event.button===0&&event.isPrimary!==false}
-function clearCategoryPaging(){categoryPagingToken++;const list=$('#list'),current=categoryPageRoot(list);if(categorySwipe?.paintFrame)cancelAnimationFrame(categorySwipe.paintFrame);current.getAnimations?.().forEach(animation=>animation.cancel());current.style.transform='';current.style.willChange='';list.querySelector(':scope > .category-page-adjacent')?.remove();list.classList.remove('category-paging');categorySwipe=null}
-function cancelCategoryPaging(){clearCategoryPaging()}
-function adjacentCategoryPage(state,direction){
- const tabs=categoryTabs(),index=tabs.findIndex(([value])=>value===state.filter),next=index+direction;
- if(next<0||next>=tabs.length)return null;
- if(state.adjacent?.dataset.direction===String(direction))return state.adjacent;
- state.adjacent?.remove();
- const page=document.createElement('div'),result=standardListMarkup(tabs[next][0]);page.className='category-page-adjacent';page.dataset.direction=String(direction);page.dataset.filter=tabs[next][0];page.innerHTML=result.markup;page.style.transform=`translate3d(${direction*100}%,0,0)`;$('#list').append(page);stageCategoryCards(page);state.adjacent=page;state.adjacentMarkup=result.markup;return page;
-}
-function paintCategorySwipe(state){
- state.paintFrame=0;if(categorySwipe!==state||state.axis!=='x')return;
- const list=$('#list'),current=categoryPageRoot(list),width=Math.max(1,list.clientWidth),direction=state.rawDx<0?1:-1,adjacent=adjacentCategoryPage(state,direction),atEdge=!adjacent;
- const x=atEdge?Math.sign(state.rawDx)*Math.min(28,Math.abs(state.rawDx)*.2):Math.max(-width,Math.min(width,state.rawDx));
- current.style.transform=`translate3d(${x}px,0,0)`;
- if(adjacent)adjacent.style.transform=`translate3d(${x+direction*width}px,0,0)`;
-}
-function animateCategoryPage(page,from,to){if(!page)return Promise.resolve();if(reducedMotion()){page.style.transform=`translate3d(${to}px,0,0)`;return Promise.resolve()}return page.animate([{transform:`translate3d(${from}px,0,0)`},{transform:`translate3d(${to}px,0,0)`}],{duration:300,easing:'cubic-bezier(.37,0,.63,1)',fill:'forwards'}).finished.catch(()=>{})}
-function categoryPageX(page){const transform=getComputedStyle(page).transform;return !transform||transform==='none'?0:(new DOMMatrix(transform).m41||0)}
-async function finishCategorySwipe(event,allowCommit=true){
- const state=categorySwipe;if(!state||event.pointerId!==state.pointerId)return;if(state.paintFrame){cancelAnimationFrame(state.paintFrame);paintCategorySwipe(state)}
- const list=$('#list'),current=categoryPageRoot(list);if(list.hasPointerCapture?.(event.pointerId))list.releasePointerCapture(event.pointerId);
- if(state.axis!=='x'){clearCategoryPaging();return}event.preventDefault();suppressListClickUntil=performance.now()+450;
- const width=Math.max(1,list.clientWidth),direction=state.rawDx<0?1:-1,adjacent=adjacentCategoryPage(state,direction),elapsed=Math.max(1,event.timeStamp-state.startedAt),distance=Math.abs(state.rawDx),fastFlick=distance>=28&&distance/elapsed>=.55,commit=allowCommit&&!!adjacent&&(distance>=width*.22||fastFlick),currentX=categoryPageX(current),adjacentX=adjacent?categoryPageX(adjacent):0,token=++categoryPagingToken;
- categorySwipe=null;
- if(commit)animateCategoryCards(adjacent);
- await Promise.all([animateCategoryPage(current,currentX,commit?-direction*width:0),animateCategoryPage(adjacent,adjacentX,commit?0:direction*width)]);
- if(token!==categoryPagingToken)return;
- if(commit){const targetFilter=adjacent.dataset.filter,targetMarkup=state.adjacentMarkup;current.remove();adjacent.getAnimations?.().forEach(animation=>animation.cancel());adjacent.className='category-page-current';adjacent.style.transform='';delete adjacent.dataset.direction;delete adjacent.dataset.filter;filter=targetFilter;listMarkup=`<div class="category-page-current">${targetMarkup}</div>`;writeViewHistory();renderTools();syncSelectedListRow();adjacent.querySelector('#emptyAdd')?.addEventListener('click',()=>tab==='notes'?openNoteCreator():openEditor());requestAnimationFrame(()=>centerActiveCategory())}
- clearCategoryPaging();
-}
-function bindCategoryPaging(){
- const list=$('#list');
- list.addEventListener('pointerdown',event=>{if(!categorySwipeEligible(event))return;clearCategoryPaging();categorySwipe={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,startedAt:event.timeStamp,rawDx:0,axis:'',filter,adjacent:null,paintFrame:0}});
- list.addEventListener('pointermove',event=>{const state=categorySwipe;if(!state||event.pointerId!==state.pointerId||state.axis==='y')return;const dx=event.clientX-state.startX,dy=event.clientY-state.startY,absX=Math.abs(dx),absY=Math.abs(dy);state.rawDx=dx;if(!state.axis){if(absX<8&&absY<8)return;if(absY>absX*1.15){state.axis='y';return}if(absX<=absY*1.15&&Math.max(absX,absY)<18)return;state.axis='x';list.classList.add('category-paging');categoryPageRoot(list).style.willChange='transform';try{list.setPointerCapture(event.pointerId)}catch{}(function armWatchdog(){state.watchdog=setTimeout(()=>{if(categorySwipe!==state)return;if(list.hasPointerCapture?.(state.pointerId))armWatchdog();else cancelCategoryPaging()},4000)})();}if(state.axis!=='x')return;event.preventDefault();suppressListClickUntil=performance.now()+450;if(!state.paintFrame)state.paintFrame=requestAnimationFrame(()=>paintCategorySwipe(state))},{passive:false});
- list.addEventListener('pointerup',event=>finishCategorySwipe(event,true));
- list.addEventListener('pointercancel',event=>finishCategorySwipe(event,false));
-}
-function photoMarkup(items=[],coverPhotoId=''){const ordered=items.map((item,index)=>({item,index}));if(coverPhotoId)ordered.sort((a,b)=>Number(photoKey(b.item)===coverPhotoId)-Number(photoKey(a.item)===coverPhotoId));return ordered.length?`<div class="photos">${ordered.map(({item,index},position)=>{const url=photoSource(item,'detail');return url?`<button class="photo-open" data-photo-index="${index}" style="padding:0;background:none" aria-label="View photo"><img src="${e(url)}" alt="Journal photo" loading="${position?'lazy':'eager'}" decoding="async"></button>`:'<p class="small">Photo is not available offline yet.</p>'}).join('')}</div>`:''}
-const RICH_TAGS=new Set(['A','B','BLOCKQUOTE','BR','DIV','LI','OL','P','STRONG','UL']);
-function sanitizeRichHTML(value){const template=document.createElement('template');template.innerHTML=String(value||'');const clean=parent=>{for(const child of [...parent.childNodes]){if(child.nodeType===Node.COMMENT_NODE){child.remove();continue}if(child.nodeType===Node.TEXT_NODE&&child.data.includes('\u200B'))child.data=child.data.replaceAll('\u200B','');if(child.nodeType!==Node.ELEMENT_NODE)continue;if(!RICH_TAGS.has(child.tagName)){clean(child);child.replaceWith(...child.childNodes);continue}const href=child.tagName==='A'?child.getAttribute('href'):'';for(const attribute of [...child.attributes])child.removeAttribute(attribute.name);if(child.tagName==='A')try{const url=new URL(href);if(!['http:','https:'].includes(url.protocol))throw Error();child.href=url.href;child.target='_blank';child.rel='noopener noreferrer'}catch{child.removeAttribute('href')}clean(child)}};clean(template.content);return template.innerHTML}
-function linkifyRichHTML(value){const template=document.createElement('template');template.innerHTML=sanitizeRichHTML(value);const visit=parent=>{for(const child of [...parent.childNodes]){if(child.nodeType===Node.TEXT_NODE&&parent.tagName!=='A'&&/https?:\/\//.test(child.data)){const span=document.createElement('span');span.innerHTML=linkify(child.data);child.replaceWith(...span.childNodes)}else if(child.nodeType===Node.ELEMENT_NODE)visit(child)}};visit(template.content);return template.innerHTML}
-function plainRichText(value,formatted=false){if(!formatted)return String(value||'');const node=document.createElement('div');node.innerHTML=sanitizeRichHTML(value);return node.textContent||''}
-function reading(label,text,formatted=false){return text?`<h3>${label}</h3><div class="reading ${formatted?'rich-reading':''}">${formatted?linkifyRichHTML(text):linkify(text)}</div>`:''}
-function maintenanceHistoryLabel(item){const completed=item.completedDate||item.completedAt?.slice(0,10),scheduled=item.scheduledDate;if(completed&&scheduled)return `Completed ${dateLabel(completed)} · originally due ${dateLabel(scheduled)}`;return completed?`Completed ${dateLabel(completed)}`:dateLabel(item.date)}
-const recipeScales=new Map();
-function recipeIngredientsMarkup(recipe){const rows=recipe.recipeIngredients||[];if(!rows.length)return '';const base=Number(recipe.servings)||0,scale=recipeScales.get(recipe.id)||1;return `<div class="recipe-scale-head"><h3>Ingredients</h3><div class="recipe-scale-controls"><button class="ghost" data-scale="0.5">½×</button><button class="ghost" data-scale="1">1×</button><button class="ghost" data-scale="2">2×</button><label>${base?'Servings':'Multiplier'} <input id="recipeScale" type="number" min="0.1" max="1000" step="any" value="${e(base?base*scale:scale)}"></label></div></div><p class="small recipe-scale-hint">Amounts are scaled for viewing only. Unstructured ingredients and instructions stay unchanged.</p><div class="recipe-ingredients-reading">${rows.map(item=>`<div class="recipe-ingredient-reading"><span class="ingredient-amount" data-original-amount="${e(item.amount||'')}">${e(scaleIngredientAmount(item.amount,scale))}</span><button type="button" class="ingredient-link" data-ingredient-link="${e(item.ingredientId)}">${e(ingredientName(item.ingredientId))}</button><span class="ingredient-notes">${e(item.notes||'')}</span></div>`).join('')}</div>`}
-function ingredientDetailMarkup(item){const tags=ingredientTagNames(item),linked=recipesUsing(item.id),aliases=(item.aliases||[]).filter(Boolean);return `<p class="sub ingredient-tags">${tags.length?tags.map(tag=>`<span>${e(tag)}</span>`).join(''):'Untagged'}${item.hidden?'<span>Hidden from Ingredients</span>':''}</p>${reading('Cooking notes',item.body,item.richText)}${reading('Substitutes',item.substitutes)}${aliases.length?`<h3>Also known as</h3><p>${e(aliases.join(' · '))}</p>`:''}<h3>Recipes</h3>${linked.length?`<div class="ingredient-recipes">${linked.map(recipe=>{const cover=photoSource(recipeCover(recipe),'tiny');return `<button type="button" data-recipe-link="${e(recipe.id)}" aria-label="Open ${e(recipe.title)}">${cover?`<img src="${e(cover)}" alt="" loading="lazy" decoding="async">`:`<span class="ingredient-recipe-placeholder">${icon('recipes')}</span>`}<strong>${e(recipe.title)}</strong></button>`}).join('')}</div>`:'<p class="small">No recipes use this ingredient yet.</p>'}`}
-function handleDetailFoodNav(event){const ingredient=event.target.closest('[data-ingredient-link]'),recipe=event.target.closest('[data-recipe-link]');if(!ingredient&&!recipe)return;event.preventDefault();event.stopPropagation();foodView=ingredient?'ingredients':'recipes';selected=(ingredient||recipe).dataset[ingredient?'ingredientLink':'recipeLink'];query='';writeViewHistory();render()}
-function handleDetailPhoto(event){const button=event.target.closest('[data-photo-index]');if(!button)return;event.preventDefault();event.stopPropagation();showPhoto(selected,Number(button.dataset.photoIndex),null,button.querySelector('img'))}
-function sizeDetailTray(){const detail=$('#detail');if(!detail||detail.hidden||!matchMedia('(min-width:681px)').matches){detail?.style.removeProperty('--detail-max-height');return}const viewportHeight=window.visualViewport?.height||window.innerHeight,top=Math.max(120,detail.getBoundingClientRect().top),available=Math.max(120,Math.floor(viewportHeight-top-24));detail.style.setProperty('--detail-max-height',`${available}px`)}
-const hubArray=(note,key)=>Array.isArray(note?.[key])?note[key]:[];
-const hubState=note=>{if(!hubViewState.has(note.id))hubViewState.set(note.id,{tab:noteKind(note)==='homeManual'?'items':'',scrollTop:0});return hubViewState.get(note.id)};
-const hubRich=value=>value?`<div class="reading rich-reading">${linkifyRichHTML(value)}</div>`:'';
-const hubPhotos=(items,ownerId,captions=[])=>(items||[]).length?`<div class="hub-photo-strip">${items.map((photo,index)=>{const url=photoSource(photo,'thumb'),caption=captions[index]||'';return url?`<button type="button" data-hub-photo="${index}" data-hub-photo-owner="${e(ownerId)}"><img src="${e(url)}" alt="${e(caption)}" loading="lazy" decoding="async">${caption?`<span>${e(caption)}</span>`:''}</button>`:''}).join('')}</div>`:'';
-function hubTabs(note,tabs){const state=hubState(note);if(!tabs.some(([key])=>key===state.tab))state.tab=tabs[0][0];return `<div class="hub-tabs" role="tablist">${tabs.map(([key,label,count])=>`<button type="button" class="${state.tab===key?'active':''}" data-hub-tab="${key}" role="tab" aria-selected="${state.tab===key}">${e(label)}${Number.isFinite(count)?` <span>${count}</span>`:''}</button>`).join('')}</div>`}
-function homeHubMarkup(note){
- const state=hubState(note),items=hubArray(note,'homeItems'),history=hubArray(note,'homeHistory').slice().sort((a,b)=>String(b.completedDate||b.date||'').localeCompare(String(a.completedDate||a.date||''))),contacts=hubArray(note,'homeContacts');
- const tabs=hubTabs(note,[['items','Home',items.length],['maintenance','Maintenance',history.length],['contacts','Contacts',contacts.length]]);
- let content='';
- if(state.tab==='items')content=`<div class="hub-toolbar"><button class="primary" data-hub-action="add-home-item">Add item</button></div>${items.length?`<div class="hub-card-grid">${items.map(item=>`<article class="hub-card">${hubPhotos(item.photos,item.id)}<div class="hub-card-body"><p class="hub-kicker">${e([item.kind,item.location].filter(Boolean).join(' · ')||'Home item')}</p><h3>${e(item.title||'Untitled item')}</h3>${item.fields?.length?`<dl class="hub-facts">${item.fields.map(field=>`<div><dt>${e(field.label)}</dt><dd>${linkify(field.value)}</dd></div>`).join('')}</dl>`:''}${[item.purchaseDate&&`Purchased ${dateLabel(item.purchaseDate)}`,item.warrantyDate&&`Warranty until ${dateLabel(item.warrantyDate)}`,item.seller,item.price].filter(Boolean).length?`<p class="small">${e([item.purchaseDate&&`Purchased ${dateLabel(item.purchaseDate)}`,item.warrantyDate&&`Warranty until ${dateLabel(item.warrantyDate)}`,item.seller,item.price&&`$${item.price}`].filter(Boolean).join(' · '))}</p>`:''}${hubRich(item.body)}${item.links?.length?`<div class="hub-links">${item.links.map(link=>`<a href="${e(link.url)}" target="_blank" rel="noopener noreferrer">${e(link.label||link.url)}</a>`).join('')}</div>`:''}<div class="hub-card-actions"><button class="ghost" data-hub-action="edit-home-item" data-item-id="${e(item.id)}">Edit</button><button class="ghost" data-hub-action="home-todo" data-item-id="${e(item.id)}">Create To-Do</button><button class="danger text-button" data-hub-action="delete-home-item" data-item-id="${e(item.id)}">Delete</button></div></div></article>`).join('')}</div>`:'<div class="hub-empty"><h3>Start your home manual.</h3><p>Add a room, appliance, system, finish, or anything you may need to remember later.</p></div>'}`;
- if(state.tab==='maintenance')content=`<div class="hub-toolbar"><p>A single history across everything in your home.</p><button class="primary" data-hub-action="add-home-history">Log maintenance</button></div>${history.length?`<div class="hub-timeline">${history.map(item=>{const source=items.find(entry=>entry.id===item.itemId);return `<article><time>${e(dateLabel(item.completedDate||item.date))}</time><div><h3>${e(item.title||'Maintenance')}</h3><p class="small">${e([source?.title,item.provider,item.cost&&`$${item.cost}`].filter(Boolean).join(' · '))}</p>${item.scheduledDate?`<p class="small">Originally due ${e(dateLabel(item.scheduledDate))}</p>`:''}${hubRich(item.body)}<button class="ghost" data-hub-action="edit-home-history" data-item-id="${e(item.id)}">Edit</button><button class="danger text-button" data-hub-action="delete-home-history" data-item-id="${e(item.id)}">Delete</button></div></article>`}).join('')}</div>`:'<div class="hub-empty"><h3>No maintenance history yet.</h3><p>Completed linked To-Dos can be added here automatically.</p></div>'}`;
- if(state.tab==='contacts')content=`<div class="hub-toolbar"><p>Tradespeople, shops, utilities, and other home contacts.</p><button class="primary" data-hub-action="add-home-contact">Add contact</button></div>${contacts.length?`<div class="hub-card-grid compact">${contacts.map(item=>`<article class="hub-card"><div class="hub-card-body"><p class="hub-kicker">${e(item.role||'Contact')}</p><h3>${e(item.name||'Untitled contact')}</h3>${item.phone?`<a href="tel:${e(item.phone)}">${e(item.phone)}</a>`:''}${item.email?`<a href="mailto:${e(item.email)}">${e(item.email)}</a>`:''}${item.url?`<a href="${e(item.url)}" target="_blank" rel="noopener noreferrer">Website</a>`:''}${hubRich(item.body)}<div class="hub-card-actions"><button class="ghost" data-hub-action="edit-home-contact" data-item-id="${e(item.id)}">Edit</button><button class="danger text-button" data-hub-action="delete-home-contact" data-item-id="${e(item.id)}">Delete</button></div></div></article>`).join('')}</div>`:'<div class="hub-empty"><h3>No contacts yet.</h3><p>Keep the people and providers you trust close at hand.</p></div>'}`;
- return `${tabs}<div class="hub-panel">${content}</div>`;
-}
-const packingAlpha=(a,b)=>String(a.title||'').localeCompare(String(b.title||''),undefined,{sensitivity:'base'});
-// Pre-simplification records kept a master Template plus separate per-trip checklists. Only the
-// Template survives the merge into one list; any trips and their checked-off state are dropped.
-function legacyPackingTemplateItems(note){const source=Array.isArray(note?.packingTemplate)?note.packingTemplate:hubArray(note,'packingPacks').flatMap(pack=>(pack.sections||[]).flatMap(section=>section.items||[]));const seen=new Set(),result=[];for(const item of source){const title=String(item?.title||'').trim(),key=title.toLocaleLowerCase();if(!title||seen.has(key))continue;seen.add(key);result.push({id:item.id||stablePackingId(note.id,result.length),title,done:false})}return result}
-function packingItems(note){const source=Array.isArray(note?.packingItems)?note.packingItems:legacyPackingTemplateItems(note);return source.map((item,index)=>({id:item.id||stablePackingId(note.id,index),title:String(item.title||'').trim(),done:!!item.done})).filter(item=>item.title)}
-function packingItemMarkup(item){return `<li class="packing-trip-wrap ${item.done?'done':''}" data-packing-item-id="${e(item.id)}"><div class="underlay complete"><span>✓ ${item.done?'Restore':'Complete'}</span></div><div class="underlay delete"><span>Delete ×</span></div><div class="packing-trip-row" tabindex="0" role="button" aria-label="Edit ${e(item.title)}"><strong data-text="${e(item.title)}">${e(item.title)}</strong></div></li>`}
-function packingHubMarkup(note){
- const items=packingItems(note).sort((a,b)=>Number(a.done)-Number(b.done)||packingAlpha(a,b)),doneCount=items.filter(item=>item.done).length;
- return `<div class="hub-panel packing-panel"><div class="packing-trip-toolbar"><button class="secondary" id="addPackingItem">Add item</button><button class="ghost" id="resetPackingList">Reset</button></div><p class="small packing-trip-progress">${doneCount} of ${items.length} completed</p><ul class="packing-trip-list" id="packingItemList">${items.map(packingItemMarkup).join('')}</ul>${items.length?'':'<div class="hub-empty"><h3>Your packing list is empty.</h3><p>Add the first item to your packing list.</p></div>'}</div>`;
-}
-function photographyHubMarkup(note){const guides=hubArray(note,'photoGuides'),state=hubState(note);if(!guides.length){state.tab='';return '<div class="hub-panel"><div class="hub-empty"><h3>Add a photography guide.</h3><p>Create a tab for a custom mode, technique, or field reference.</p></div></div>'}const tabs=hubTabs(note,guides.map(guide=>[`guide:${guide.id}`,guide.title||'Untitled guide'])),guide=guides.find(item=>`guide:${item.id}`===state.tab)||guides[0],equipment=[guide.camera,guide.lens].filter(Boolean).join(' · ');return `${tabs}<div class="hub-panel photography-guide-panel">${hubPhotos(guide.photos,guide.id)}<div class="photography-guide-content"><p class="hub-kicker">${e(equipment||'Photography guide')}</p><h3>${e(guide.title||'Untitled guide')}</h3>${guide.settings?.length?`<dl class="hub-facts">${guide.settings.map(setting=>`<div><dt>${e(setting.label)}</dt><dd>${e(setting.value)}</dd></div>`).join('')}</dl>`:''}${hubRich(guide.body)}<div class="hub-card-actions"><button class="ghost" data-hub-action="edit-photo-guide" data-item-id="${e(guide.id)}">Edit guide</button><button class="danger text-button" data-hub-action="delete-photo-guide" data-item-id="${e(guide.id)}">Delete guide</button></div></div></div>`}
-function renderNoteHub(note){const kind=noteKind(note);return `<p class="sub">${e(noteCategory(note))} · ${e(noteUpdatedLabel(note))}</p><div class="note-hub" data-hub-kind="${e(kind)}">${kind==='homeManual'?homeHubMarkup(note):kind==='packing'?packingHubMarkup(note):photographyHubMarkup(note)}</div>`}
-function odometerMarkup(car,logs){const rows=odometerHistory(car,logs),unit=car.unit||'mi',latest=rows.at(-1),current=latest?Math.round(latest.normalized):car.odometer;
- const days=rows.length>1?(Date.parse(latest.date)-Date.parse(rows[0].date))/86400000:0,change=days?latest.normalized-rows[0].normalized:0;
- const graph=rows.length>1?(()=>{const vals=rows.map(r=>r.normalized),lo=Math.min(...vals),hi=Math.max(...vals),span=Math.max(1,hi-lo),first=Date.parse(rows[0].date),duration=Math.max(1,Date.parse(latest.date)-first),pts=rows.map(r=>[12+(Date.parse(r.date)-first)/duration*296,82-(r.normalized-lo)/span*64]);return '<svg class="odometer-chart" viewBox="0 0 320 104" role="img" aria-label="Odometer history"><path d="'+pts.map((p,i)=>(i?'L':'M')+p.join(' ')).join(' ')+'" fill="none" stroke="currentColor" stroke-width="2"/>'+pts.map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3" fill="currentColor"/>').join('')+'<text x="12" y="100">'+e(rows[0].date.slice(0,7))+'</text><text x="308" y="100" text-anchor="end">'+e(latest.date.slice(0,7))+'</text></svg>'})():'';
- return '<section class="odometer-section"><div class="section-action"><h3>Odometer history</h3><button class="ghost" id="addOdometer">+ Log reading</button></div><strong class="odometer-value">'+(current!==''&&current!=null?Number(current).toLocaleString()+' '+e(unit):'No readings')+'</strong>'+(latest?'<p class="small">Latest dated reading · '+e(dateLabel(latest.date))+'</p>'+(car.odometer&&!car.odometerReadings?.length?'<p class="small">Original saved odometer: '+Number(car.odometer).toLocaleString()+' '+e(unit)+' (date unknown)</p>':''):car.odometer?'<p class="small">Existing reading · date unknown</p>':'')+(days>0&&change>=0?'<p class="small">'+Math.round(change/days*365.25).toLocaleString()+' '+e(unit)+' / year · estimated from logged readings</p>':'')+graph+(rows.length?'<details><summary>'+rows.length+' dated readings</summary>'+[...rows].reverse().map(r=>'<div class="odometer-row"><span>'+e(dateLabel(r.date))+'<small>'+e(r.source==='maintenance'?r.title||'Maintenance':'Manual reading')+'</small></span><strong>'+Number(r.value).toLocaleString()+' '+e(r.unit)+'</strong>'+(r.source==='manual'?'<button class="ghost" data-odo-edit="'+e(r.id)+'">Edit</button>':'')+'</div>').join('')+'</details>':'<p class="small">Maintenance mileage will appear here automatically.</p>')+'</section>';
-}
-function editOdometer(car,id){const reading=(car.odometerReadings||[]).find(r=>r.id===id),d=$('#editor'),unit=reading?.unit||car.unit||'mi';
- d.innerHTML='<form><div class="modal-head"><h2>'+ (reading?'Edit':'Log')+' odometer reading</h2></div><div class="form-body">'+field('date','Date',reading?.date||localDate(),'date',true)+field('value','Odometer ('+e(unit)+')',reading?.value??'','number',true)+'<p class="form-error"></p></div><div class="form-actions">'+(reading?'<button type="button" class="danger" id="deleteOdometer">Delete</button>':'')+'<button type="button" class="ghost" data-close>Cancel</button><button class="primary">Save</button></div></form>';
- d.querySelector('[data-close]').onclick=()=>d.close();d.oncancel=null;
- async function update(next){await save({...car,odometerReadings:next},{base:car,waitForServer:navigator.onLine});d.close();renderDetail();toast('Odometer history updated');}
- d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const form=ev.currentTarget,f=new FormData(form),date=String(f.get('date')),value=Number(f.get('value')),button=form.querySelector('.primary');button.disabled=true;try{if(!f.get('value')||!Number.isFinite(value)||value<0||date>localDate()||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date)))throw Error('Enter a valid reading and date no later than today.');const next={id:reading?.id||crypto.randomUUID(),date,value,unit};await update([...(car.odometerReadings||[]).filter(r=>r.id!==next.id),next]);}catch(err){form.querySelector('.form-error').textContent=err.message}finally{button.disabled=false}};
- $('#deleteOdometer')?.addEventListener('click',async()=>{if(await ask('Delete reading?','Remove this odometer reading?','Delete',true))try{await update((car.odometerReadings||[]).filter(r=>r.id!==id))}catch(err){toast(err.message)}});d.showModal();
-}
-function bindRecipeScaling(recipe){const input=$('#recipeScale');if(!input)return;const base=Number(recipe.servings)||0,update=factor=>{if(!Number.isFinite(factor)||factor<=0||factor>1000)return;recipeScales.set(recipe.id,factor);input.value=base?Math.round(base*factor*1000)/1000:factor;$$('#detail [data-original-amount]').forEach(el=>el.textContent=scaleIngredientAmount(el.dataset.originalAmount,factor));$$('#detail [data-scale]').forEach(b=>b.classList.toggle('active',Number(b.dataset.scale)===factor))};$$('#detail [data-scale]').forEach(b=>b.onclick=()=>update(Number(b.dataset.scale)));input.onchange=()=>update(Number(input.value)/(base||1));update(recipeScales.get(recipe.id)||1)}
-function inlineTitle(record){const head=$('#detail .detail-head'),h=head?.querySelector('h2');if(!h||head.querySelector('form'))return;const form=document.createElement('form');form.className='inline-edit-form';form.innerHTML='<input name="title" maxlength="300" required value="'+e(record.title)+'"><button class="primary">Save</button><button type="button" class="ghost">Cancel</button><p class="form-error"></p>';h.hidden=true;head.prepend(form);form.elements.title.focus();form.querySelector('.ghost').onclick=()=>{form.remove();h.hidden=false;};form.onsubmit=async ev=>{ev.preventDefault();const title=form.elements.title.value.trim();if(!title)return;const button=form.querySelector('.primary');button.disabled=true;try{await save({...record,title},{base:record,waitForServer:false});form.remove();renderDetail();renderList();toast('Title updated',async()=>{const current=get(record.id);if(!current||current.title!==title)throw Error('Title changed since editing.');await save({...current,title:record.title},{base:current});renderDetail()})}catch(err){form.querySelector('.form-error').textContent=err.message;button.disabled=false}}}
-function renderDetail(){
- const detail=$('#detail'),workspace=$('#workspace');
- const previous=get(selected);if(isNoteHub(previous)&&!detail.hidden)hubState(previous).scrollTop=detail.scrollTop;
- const r=!['settings','tools','todos'].includes(tab)?get(selected):null;
- const hasDetail=!!r&&!r.deleted;
- workspace.classList.toggle('show-detail',hasDetail);$('#app').classList.toggle('detail-open',hasDetail);
- workspace.classList.toggle('browsing',!hasDetail);
- $('main').classList.toggle('recipe-detail',hasDetail&&r.type==='recipe');
- $('main').classList.toggle('note-hub-open',hasDetail&&isNoteHub(r));
- detail.classList.toggle('car-detail',hasDetail&&r.type==='car');
- detail.classList.toggle('ingredient-detail',hasDetail&&r.type==='ingredient');
- detail.classList.toggle('note-hub-detail',hasDetail&&isNoteHub(r));
- detail.classList.remove('blank');
- detail.hidden=!hasDetail;
- if(!hasDetail){detail.replaceChildren();return}const sourceRow=$('#list').querySelector(`[data-open="${CSS.escape(r.id)}"]`);detail.style.setProperty('--detail-accent',sourceRow?.style.getPropertyValue('--band-top')||sourceRow?.style.getPropertyValue('--band')||'var(--tab)');
- let body='';if(r.type==='recipe'){body=`<p class="sub">${e(recipeCategory(r))} · ${e(dateLabel(r.date))}</p>${photoMarkup(r.photos,r.coverPhotoId)}${recipeIngredientsMarkup(r)}${reading(r.recipeIngredients?.length?'Legacy ingredients':'Ingredients',r.ingredients,r.richText)}${reading('Method',r.method,r.richText)}${reading('Notes',r.body,r.richText)}`}else if(r.type==='ingredient'){body=ingredientDetailMarkup(r)}else if(r.type==='note'){body=isNoteHub(r)?renderNoteHub(r):`<p class="sub">${e(noteCategory(r))}</p><div class="reading ${r.richText?'rich-reading':''}">${r.richText?linkifyRichHTML(r.body):linkify(r.body)}</div>`}else if(r.type==='car'){const logs=listType('maintenance').filter(l=>l.carId===r.id).sort(byDate),reminders=listType('reminder').filter(l=>l.carId===r.id&&!l.done).sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999')));body=`<p class="sub">${e([r.year,r.make,r.model].filter(Boolean).join(' '))}${r.owner?' · '+e(r.owner):''}</p><p class="small car-ownership">${e(carOwnership(r))}</p>${carGallery(r)}${reading('Details',r.body,r.richText)}${odometerMarkup(r,logs)}${r.vin?`<p>VIN · ${e(r.vin)}</p>`:''}<h3>Upcoming maintenance</h3>${reminders.length?reminders.map(l=>`<div class="reminder"><button data-child="${e(l.id)}"><b>${e(l.title)}</b><small>${e(dateLabel(l.date)||'No date')}${l.mileage?' · '+Number(l.mileage).toLocaleString()+' '+e(r.unit||'mi'):''}${l.date&&l.date<localDate()?' · Overdue':''}</small></button><button class="reminder-done" data-reminder-done="${e(l.id)}" aria-label="Mark ${e(l.title)} done">${icon('check')}<span>Mark done</span></button></div>`).join(''):'<p class="small">No upcoming maintenance.</p>'}<button class="secondary" id="addReminder">Add reminder</button><h3>Maintenance history</h3>${logs.length?logs.map(l=>`<div class="reminder"><button data-child="${e(l.id)}"><b>${e(l.title)}</b><small>${e(maintenanceHistoryLabel(l))}${l.mileage?' · '+Number(l.mileage).toLocaleString()+' '+e(r.unit||'mi'):''}${l.cost?' · $'+Number(l.cost).toFixed(2):''}</small></button></div>`).join(''):'<p class="small">No maintenance logged yet.</p>'}<button class="secondary" id="addMaintenance">Log maintenance</button>`}
- const hero=r.type==='car'?carHero(r):r.type==='ingredient'?ingredientHero(r):'';
- const detailHeadAction=noteKind(r)==='photography'?'<button class="primary hub-head-action" data-hub-action="add-photo-guide">Add Guide</button>':r.type==='recipe'?`<button class="icon-button" id="shareRecipe" aria-label="Share recipe">${icon('share')}</button>`:'';
- const hub=isNoteHub(r),detailActions=hub?'':`<div class="detail-actions"><button class="secondary" id="editEntry">Edit</button>${r.type==='ingredient'?'<button class="ghost" id="mergeIngredient">Merge</button>':''}${r.type==='note'?`<button class="ghost" id="pinNote">${r.pinned?'Unpin':'Pin note'}</button>`:''}<button class="danger" id="deleteEntry">Delete</button></div>`;
- $('#detail').innerHTML=`${hero}<div class="${r.type==='car'?'car-content':r.type==='ingredient'?'ingredient-content':'entry-content'}"><button class="text-button mobile-back" id="back">‹ Back</button><div class="detail-head"><h2>${e(title(r))}</h2>${!hub&&r.type!=='ingredient'?'<button class="ghost inline-title-button" id="inlineTitle" title="Edit title">Edit name</button>':''}${detailHeadAction}</div>${body}${detailActions}</div>`;
- $('#inlineTitle')?.addEventListener('click',()=>inlineTitle(r));settleCachedPhotos($('#detail'));if(r.type==='recipe')bindRecipeScaling(r);$('#addOdometer')?.addEventListener('click',()=>editOdometer(r));$$('[data-odo-edit]').forEach(b=>b.onclick=()=>editOdometer(r,b.dataset.odoEdit));$('#addCarPhotos')?.addEventListener('click',()=>{openEditor(r);$('#photoInput')?.click()});$('#back').onclick=appBack;$('#editEntry')?.addEventListener('click',()=>openEditor(r));$('#shareRecipe')?.addEventListener('click',()=>shareRecipeCard(r));$('#deleteEntry')?.addEventListener('click',()=>removeRecord(r));$('#mergeIngredient')?.addEventListener('click',()=>mergeIngredient(r));$('#pinNote')?.addEventListener('click',()=>save({...r,pinned:!r.pinned}));$('#addReminder')?.addEventListener('click',()=>openEditor(null,'reminder',r.id));$('#addMaintenance')?.addEventListener('click',()=>openEditor(null,'maintenance',r.id));$$('[data-child]').forEach(b=>b.onclick=()=>openEditor(get(b.dataset.child)));$$('[data-reminder-done]').forEach(b=>b.onclick=()=>collapseThen(b.closest('.reminder'),()=>completeCarReminder(get(b.dataset.reminderDone),r.id)));if(hub){bindNoteHubActions(r);requestAnimationFrame(()=>{detail.scrollTop=hubState(r).scrollTop})}requestAnimationFrame(sizeDetailTray)}
-async function completeCarReminder(reminder,carId){if(!reminder||reminder.deleted)return;const completedDate=localDate(),scheduledDate=reminder.scheduledDate||reminder.date||'';tab='cars';selected=carId;try{await persist(completeReminderRecords(reminder,new Date().toISOString(),completedDate).map(op=>({...op,value:op.value.type==='maintenance'?{...op.value,scheduledMileage:reminder.mileage||'',mileage:'',mileageUnit:get(carId)?.unit||'mi'}:op.value,base:op.id===reminder.id?reminder:null})),{waitForServer:navigator.onLine})}catch(err){toast(err.message);return}tab='cars';selected=carId;writeViewHistory(true);renderList();renderDetail()}
-function nextScheduleDate(schedule,asOf=localDate()){for(let i=0;i<1200;i++){const date=monthlyDate(schedule.startDate,i*schedule.intervalMonths);if(!date||date>=asOf)return date||''}return ''}
-async function cancelSchedule(schedule){if(!schedule||schedule.cancelledOn)return;if(!await ask('Cancel reminder?',`Future “${schedule.title}” To-Dos will stop. To-Dos that have already appeared will remain.`,'Cancel reminder',true))return;await save({...schedule,cancelledOn:localDate()});if(tab==='settings')renderSettings();else renderTodos();toast('Recurring reminder canceled')}
-const TODO_MOTION={duration:300,easing:'cubic-bezier(0.37, 0, 0.63, 1)'};
-function captureTodoLayout(){const positions=new Map(),states=new Map();for(const wrap of $$('#list .task-wrap[data-id]')){positions.set(wrap.dataset.id,wrap.getBoundingClientRect().top);states.set(wrap.dataset.id,wrap.classList.contains('done'))}return {positions,states}}
-function animateTodoLayout(previous){const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;for(const wrap of $$('#list .task-wrap[data-id]')){const id=wrap.dataset.id,wasDone=previous.states.get(id),isDone=wrap.classList.contains('done'),label=wrap.querySelector('.task-label>span');if(!reduced&&wasDone===false&&isDone)label?.classList.add('strike-entering');else if(!reduced&&wasDone===true&&!isDone)label?.classList.add('strike-leaving');if(label?.classList.contains('strike-entering')||label?.classList.contains('strike-leaving'))setTimeout(()=>label.classList.remove('strike-entering','strike-leaving'),500);if(reduced||!wrap.animate)continue;const oldTop=previous.positions.get(id),newTop=wrap.getBoundingClientRect().top;if(oldTop!==undefined&&Math.abs(oldTop-newTop)>.5)wrap.animate([{transform:`translateY(${oldTop-newTop}px)`},{transform:'translateY(0)'}],TODO_MOTION);else if(oldTop===undefined&&previous.positions.size)wrap.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'translateY(0)'}],TODO_MOTION)}}
-async function snoozeTodo(todo,choice){if(!todo||todo.done||todo.deleted)return;const date=snoozedTodoDate(choice),next={...todo,date,updatedAt:new Date().toISOString()};const base=recordTables().byId.get(todo.id)||null;await persist([{id:next.id,value:next,base}],{waitForServer:false});toast('Snoozed until '+dateLabel(date),async()=>{const current=get(todo.id);if(!current||current.date!==date)throw Error('This To-Do has changed.');await save({...current,date:todo.date},{base:current});renderTodos()});}
-function openSnooze(todo){const d=$('#editor');d.innerHTML='<form><div class="modal-head"><h2>Snooze To-Do</h2></div><div class="form-body"><p>'+e(todo.title)+'</p><div class="snooze-options"><button type="button" class="secondary" data-snooze="tomorrow">Tomorrow</button><button type="button" class="secondary" data-snooze="week">In a week</button></div>'+field('date','Custom date',shiftDate(localDate(),1),'date',true)+'<p class="form-error"></p></div><div class="form-actions"><button type="button" class="ghost" data-close>Cancel</button><button class="primary">Snooze</button></div></form>';const form=d.querySelector('form');form.elements.date.min=shiftDate(localDate(),1);const run=async choice=>{try{await snoozeTodo(todo,choice);d.close();renderTodos()}catch(err){form.querySelector('.form-error').textContent=err.message}};form.onsubmit=ev=>{ev.preventDefault();run(form.elements.date.value)};d.querySelectorAll('[data-snooze]').forEach(b=>b.onclick=()=>run(b.dataset.snooze));d.querySelector('[data-close]').onclick=()=>d.close();d.oncancel=null;if(!d.open)d.showModal()}
-function renderTodos(){
- const previous=captureTodoLayout();
- updateTodoBadge();
- const ordered=done=>listType('todo').filter(t=>!!t.done===done).sort((a,b)=>String(a.date||'9999-12-31').localeCompare(String(b.date||'9999-12-31'))||(a.order||0)-(b.order||0));
- const active=ordered(false),done=ordered(true);
- const slots=todoColorSlots(active);
- const row=t=>{const link=firstTodoLink(t.title),slot=slots.get(t.id),colors=todoRowColors(t.date,slot?.index,slot?.total);return `<li class="task-wrap ${t.done?'done':''}" data-id="${e(t.id)}"><div class="underlay complete"><span>✓ ${t.done?'Restore':'Complete'}</span></div><div class="underlay delete"><span>Delete ×</span></div><div class="task-row" tabindex="0" role="button" aria-label="Edit ${e(t.title)}" style="--band-top:${colors.top};--band-bottom:${colors.bottom}"><div class="task-label">${t.date?`<small>${e(dateLabel(t.date))}${!t.done&&t.date<localDate()?' · Overdue':''}</small>`:''}<span data-text="${e(link.text)}">${linkify(link.text)}</span></div>${!t.done?`<button class="todo-snooze" data-snooze-id="${e(t.id)}" title="Snooze" aria-label="Snooze ${e(t.title)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></button>`:''}${link.url?`<a class="todo-web-link" href="${e(link.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open link for ${e(t.title)}">${icon('web')}</a>`:''}</div></li>`};
- const changed=commitList(`<ul class="task-list" aria-label="Active To-Dos">${active.length?active.map(row).join(''):done.length?'':'<li class="empty"><h2>Nothing pressing.</h2><p>Enjoy the blank space.</p></li>'}</ul>${done.length?`<div class="completed-group"><ul class="task-list" aria-label="Completed To-Dos">${done.map(row).join('')}</ul><div class="pull-clear-completed" id="pullClearCompleted" aria-hidden="true">${icon('trash')}<span>Pull up to clear completed</span></div></div>`:''}`);
- if(changed){bindSwipes();animateTodoLayout(previous)}$$('[data-snooze-id]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();openSnooze(get(b.dataset.snoozeId))});
-}
-function bindSwipes(){$$('.task-wrap').forEach(wrap=>{
- const row=wrap.querySelector('.task-row'),done=wrap.classList.contains('done');
- let pointer=null,sx=0,sy=0,dx=0,horizontal=false,moved=false,vertical=false;
- const threshold=()=>Math.min(160,Math.max(108,wrap.clientWidth*.3));
- const reset=()=>{row.classList.remove('dragging');wrap.classList.remove('swiping-right','swiping-left');row.style.transform=''};
- row.onpointerdown=ev=>{if(ev.target.closest('a,button')||ev.button!==0)return;pointer=ev.pointerId;sx=ev.clientX;sy=ev.clientY;dx=0;horizontal=moved=vertical=false;row.setPointerCapture?.(pointer)};
- row.onpointermove=ev=>{if(ev.pointerId!==pointer||vertical)return;const x=ev.clientX-sx,y=ev.clientY-sy;if(!horizontal&&Math.abs(y)>8&&Math.abs(y)>Math.abs(x)){vertical=true;moved=true;return}if(!horizontal&&Math.abs(x)>8&&Math.abs(x)>Math.abs(y))horizontal=true;if(!horizontal)return;ev.preventDefault();moved=true;dx=done?Math.max(0,Math.min(240,x)):Math.max(-240,Math.min(240,x));row.classList.add('dragging');row.style.transform=`translateX(${dx}px)`;wrap.classList.toggle('swiping-right',dx>12);wrap.classList.toggle('swiping-left',!done&&dx< -12)};
- row.onpointerup=ev=>{if(ev.pointerId!==pointer)return;pointer=null;const r=get(wrap.dataset.id);if(done&&dx>=threshold()){row.classList.remove('dragging');row.classList.add('completing');navigator.vibrate?.(12);setTimeout(()=>setTodoDone(r,false),180);return}if(!done&&Math.abs(dx)>=threshold()){navigator.vibrate?.(12);if(dx>0){row.classList.remove('dragging');row.classList.add('completing');setTimeout(()=>setTodoDone(r,true),180)}else{reset();removeTodo(r)}return}reset();if(!moved)openEditor(r)};
- row.onpointercancel=()=>{pointer=null;reset()};
- row.onkeydown=ev=>{if(ev.target.closest('a,button'))return;if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openEditor(get(wrap.dataset.id))}}
-})}
-const TODO_CLEAR_HEIGHT=80,TODO_CLEAR_MAX=104;let todoClearPull=null;
-function completedTodos(){return listType('todo').filter(item=>item.done)}
-function atPageBottom(){return Math.ceil(window.scrollY+window.innerHeight)>=document.documentElement.scrollHeight-4}
-function todoClearPullArea(y){const group=$('#list .completed-group');if(!group)return false;return y>=group.getBoundingClientRect().bottom-4||y>=window.innerHeight-150}
-function updateTodoClearPull(distance){const control=$('#pullClearCompleted');if(!control||!todoClearPull)return;control.classList.add('pulling');todoClearPull.amount=Math.max(0,Math.min(distance,TODO_CLEAR_MAX));const progress=Math.min(1,todoClearPull.amount/TODO_CLEAR_HEIGHT),ready=todoClearPull.amount>=TODO_CLEAR_HEIGHT;control.style.transform=`translateY(${TODO_CLEAR_HEIGHT-Math.min(todoClearPull.amount,TODO_CLEAR_HEIGHT)}px)`;control.style.setProperty('--pull-progress',String(progress));control.setAttribute('aria-hidden',progress?'false':'true');control.querySelector('span').textContent=ready?'Release to clear completed':'Pull up to clear completed';if(ready&&!control.classList.contains('ready')){control.classList.add('ready');navigator.vibrate?.(8)}else if(!ready)control.classList.remove('ready');todoClearPull.ready=ready}
-function collapseTodoClearPull(){const control=$('#pullClearCompleted');if(!control)return;control.classList.remove('ready','pulling','clearing');control.style.transform='translateY(80px)';control.style.setProperty('--pull-progress','0');control.setAttribute('aria-hidden','true');control.querySelector('span').textContent='Pull up to clear completed';setTimeout(()=>{if(!todoClearPull&&control.isConnected){control.style.transform='';control.style.removeProperty('--pull-progress')}},160)}
-async function finishTodoClearPull(){if(!todoClearPull)return;const state=todoClearPull;todoClearPull=null;if(!state.ready){collapseTodoClearPull();return}const control=$('#pullClearCompleted');if(control){control.classList.remove('pulling','ready');control.classList.add('clearing');control.style.setProperty('--pull-progress','1');control.querySelector('span').textContent='Clearing completed…'}navigator.vibrate?.(16);await deleteCompleted(state.items)}
-function beginTodoClearPull(x,y){if(tab!=='todos'||!atPageBottom()||!todoClearPullArea(y))return;const items=completedTodos();if(!items.length)return;todoClearPull={startX:x,startY:y,amount:0,items,ready:false}}
-function moveTodoClearPull(x,y,event){if(!todoClearPull)return;const up=todoClearPull.startY-y,sideways=Math.abs(todoClearPull.startX-x);if(up<=0||up<=sideways)return;event?.preventDefault();updateTodoClearPull(up)}
-function bindTodoPullClear(){const list=$('#list');list.addEventListener('touchstart',event=>{const touch=event.touches[0];if(touch&&event.touches.length===1)beginTodoClearPull(touch.clientX,touch.clientY)},{passive:true});list.addEventListener('touchmove',event=>{const touch=event.touches[0];if(touch&&event.touches.length===1)moveTodoClearPull(touch.clientX,touch.clientY,event)},{passive:false});list.addEventListener('touchend',finishTodoClearPull);list.addEventListener('touchcancel',()=>{if(!todoClearPull)return;todoClearPull=null;collapseTodoClearPull()});list.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse')beginTodoClearPull(event.clientX,event.clientY)});list.addEventListener('pointermove',event=>{if(event.pointerType==='mouse')moveTodoClearPull(event.clientX,event.clientY)});list.addEventListener('pointerup',event=>{if(event.pointerType==='mouse')finishTodoClearPull()});list.addEventListener('pointercancel',event=>{if(event.pointerType!=='mouse'||!todoClearPull)return;todoClearPull=null;collapseTodoClearPull()})}
-async function undoTodoChange(before,after){const current=get(before.id);if(!current||!!current.deleted!==!!after.deleted||!!current.done!==!!after.done||current.date!==after.date||current.title!==after.title)throw Error('This To-Do changed after the action. Review it before undoing.');const next={...current,done:!!before.done,deleted:!!before.deleted,date:before.date,updatedAt:new Date().toISOString()};if(!next.deleted)delete next.deletedAt;await persist([{id:next.id,value:next,base:current}],{waitForServer:false});renderTodos()}
-async function removeTodo(r){if(!r)return false;if(!r.done&&!await ask('Delete this To-Do?','You can recover this with Undo.','Delete',true))return false;const next={...r,deleted:true};await save(next);toast('To-Do deleted',()=>undoTodoChange(r,next));return true}
-async function deleteCompleted(items){if(!items.length)return;const stamp=new Date().toISOString();await persist(items.map(item=>({id:item.id,value:{...item,deleted:true,updatedAt:stamp}})));toast('Completed To-Dos cleared',async()=>{const ops=items.map(item=>{const current=get(item.id);if(!current?.deleted||current.title!==item.title||!current.done)throw Error('A cleared task has changed; review it before restoring.');const value={...current,deleted:false,updatedAt:new Date().toISOString()};delete value.deletedAt;return {id:item.id,value,base:current}});await persist(ops);renderTodos()})}
-async function setTodoDone(todo,done){if(!todo||todo.deleted)return;const stamp=new Date().toISOString(),next={...todo,done,updatedAt:stamp};if(done&&todo.sourceHubId){const hub=get(todo.sourceHubId);if(noteKind(hub)==='homeManual'){const add=await ask('Add to maintenance history?',`“${todo.title}” will be completed either way. Add a record to the Home Owner’s Manual too?`,'Complete & add',false,'Complete only');if(add){const history=hubArray(hub,'homeHistory'),record={id:crypto.randomUUID(),title:todo.title,itemId:todo.sourceItemId||'',completedDate:localDate(),scheduledDate:todo.date||todo.scheduledDate||'',provider:'',cost:'',body:'',richText:true};await persist([{id:next.id,value:next},{id:hub.id,value:{...hub,homeHistory:[...history,record],updatedAt:stamp}}],{waitForServer:false});toast('To-Do completed and maintenance logged',async()=>{const current=get(todo.id),currentHub=get(hub.id),entry=hubArray(currentHub,'homeHistory').find(x=>x.id===record.id);if(!current?.done||!equalValue(entry,record))throw Error('The task or maintenance record changed.');await persist([{id:current.id,value:{...current,done:!!todo.done,updatedAt:new Date().toISOString()},base:current},{id:currentHub.id,value:{...currentHub,homeHistory:hubArray(currentHub,'homeHistory').filter(x=>x.id!==record.id),updatedAt:new Date().toISOString()},base:currentHub}]);renderTodos()});return}}}await persist([{id:next.id,value:next}],{waitForServer:false});toast(done?'To-Do completed':'To-Do restored',()=>undoTodoChange(todo,next))}
-async function ask(title,message,action='Continue',danger=false,cancelLabel='Cancel'){const d=$('#confirm');d.innerHTML=`<div class="modal-head"><h2>${e(title)}</h2></div><div class="form-body"><p>${e(message)}</p></div><div class="form-actions"><button id="no" class="ghost">${e(cancelLabel)}</button><button id="yes" class="${danger?'danger':'primary'}">${e(action)}</button></div>`;d.showModal();return new Promise(resolve=>{let done=false;const finish=v=>{if(done)return;done=true;d.close();resolve(v)};$('#no').onclick=()=>finish(false);$('#yes').onclick=()=>finish(true);d.oncancel=ev=>{ev.preventDefault();finish(false)}})}
-async function removeRecord(r){
- if(r.type==='ingredient'&&recipesUsing(r.id).length){toast('This ingredient is used by recipes. Hide or merge it instead.');return}
- const hub=isNoteHub(r),name=hub?`“${r.title}”`:r.type==='car'?'this car':r.type==='note'?'this note':r.type==='ingredient'?'this ingredient':'this entry',message=hub?'This permanently removes every section inside this rich reference. You can recreate an empty one later.':r.type==='car'?'This also removes its maintenance logs and reminders.':'You can undo this immediately after deleting.';
- if(!await ask(`Delete ${name}?`,message,'Delete',true))return;
- let related=records.filter(x=>x.id===r.id||(r.type==='car'&&x.carId===r.id));if(hub){const linked=records.filter(item=>item.sourceHubId===r.id&&!item.deleted);if(linked.length&&await ask('Delete linked To-Dos too?',`${linked.length} linked To-Do${linked.length===1?'':'s'} can be deleted with this reference, or kept as ordinary To-Dos.`,'Delete linked To-Dos',true,'Keep To-Dos'))related=related.concat(linked)}
- await persist(related.map(x=>({id:x.id,value:{...x,deleted:true}})));selected=null;hubViewState.delete(r.id);writeViewHistory(true);renderList();renderDetail();toast('Deleted',()=>persist(related.map(x=>{const current=get(x.id);if(!current?.deleted||current.title!==x.title)throw Error('An entry has changed since deletion.');return {id:x.id,value:{...x,updatedAt:new Date().toISOString()},base:current}})))
-}
-function newNoteHub(kind){const definition=NOTE_HUBS[kind],stamp=new Date().toISOString(),base={id:definition.id,type:'note',noteKind:kind,title:definition.title,category:definition.category,pinned:false,createdAt:stamp,updatedAt:stamp};if(kind==='homeManual')return {...base,homeItems:[],homeHistory:[],homeContacts:[]};if(kind==='packing')return {...base,packingItems:[]};return {...base,photoGuides:[]}}
-function openNoteCreator(){const missing=missingNoteHubs();if(!missing.length){openEditor(null,'note');return}const d=$('#editor');d.innerHTML=`<div class="modal-head"><h2>New note</h2><button class="text-button" type="button" data-close aria-label="Close">×</button></div><div class="form-body"><p class="small">Standard notes are unlimited. Each rich reference can be created once.</p><div class="note-type-grid"><button class="note-type-choice" data-note-type="standard"><strong>Standard note</strong><span>A flexible title and rich-text note.</span></button>${missing.map(([kind,definition])=>`<button class="note-type-choice" data-note-type="${e(kind)}"><strong>${e(definition.title)}</strong><span>${e(definition.description)}</span></button>`).join('')}</div></div>`;d.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>d.close());d.querySelectorAll('[data-note-type]').forEach(button=>button.onclick=async()=>{const kind=button.dataset.noteType;d.close();if(kind==='standard'){openEditor(null,'note');return}const hub=newNoteHub(kind);await save(hub,{waitForServer:navigator.onLine});tab='notes';filter='all';selected=hub.id;hubViewState.delete(hub.id);writeViewHistory();render();toast(`${hub.title} created`)});d.oncancel=event=>{event.preventDefault();d.close()};d.showModal()}
-const pairLines=items=>(items||[]).map(item=>`${item.label||''} | ${item.value||''}`).join('\n');
-function parsePairLines(value,max=100){return String(value||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean).slice(0,max).map(line=>{const index=line.indexOf('|');return {id:crypto.randomUUID(),label:(index<0?line:line.slice(0,index)).trim(),value:(index<0?'':line.slice(index+1)).trim()}}).filter(item=>item.label||item.value)}
-const linkLines=items=>(items||[]).map(item=>`${item.label||''} | ${item.url||''}`).join('\n');
-function parseLinkLines(value){return parsePairLines(value,50).map(item=>({id:item.id,label:item.label,url:item.value})).filter(item=>{try{return ['http:','https:'].includes(new URL(item.url).protocol)}catch{return false}})}
-function hubRecordUpdate(note,key,items){return {...note,[key]:items,updatedAt:new Date().toISOString()}}
-async function saveHubCollection(note,key,items,message='Saved'){await save(hubRecordUpdate(note,key,items),{waitForServer:navigator.onLine,base:note});selected=note.id;renderList();renderDetail();toast(message)}
-const draftStoragePrefix='red-ridge-editor-draft-v1:';
-function draftStore(){return trusted?localStorage:sessionStorage}
-function readDraft(key){try{return JSON.parse(draftStore().getItem(draftStoragePrefix+key)||'null')}catch{return null}}
-function clearDraft(key){try{draftStore().removeItem(draftStoragePrefix+key)}catch{}}
-function clearAllDrafts(){for(const storage of [localStorage,sessionStorage])try{for(const key of Object.keys(storage))if(key.startsWith(draftStoragePrefix))storage.removeItem(key)}catch{}}
-function captureDraft(form,extra={}){const values={};for(const el of form.elements){if(!el.name||['file','submit','button'].includes(el.type)||el.name.startsWith('ingredient'))continue;if(el.type==='checkbox'){(values[el.name]||=[]);if(el.checked)values[el.name].push(el.value)}else values[el.name]=el.value}for(const editor of form.querySelectorAll('.rich-editor'))values[editor.dataset.name]=sanitizeRichHTML(editor.innerHTML);const rows=[...form.querySelectorAll('.recipe-ingredient-row')].map(row=>({id:row.dataset.rowId,name:row.querySelector('[name=ingredientName]').value,ingredientId:row.querySelector('[name=ingredientName]').dataset.ingredientId,amount:row.querySelector('[name=ingredientAmount]').value,notes:row.querySelector('[name=ingredientNotes]').value}));return {values,rows,...extra}}
-function restoreDraft(form,saved){if(!saved?.values)return;for(const el of form.elements){if(!el.name||!(el.name in saved.values)||el.type==='file')continue;const value=saved.values[el.name];if(el.type==='checkbox')el.checked=Array.isArray(value)&&value.includes(el.value);else if(typeof value==='string')el.value=value}for(const editor of form.querySelectorAll('.rich-editor'))if(typeof saved.values[editor.dataset.name]==='string')editor.innerHTML=sanitizeRichHTML(saved.values[editor.dataset.name]);const banner=document.createElement('p');banner.className='draft-restored small';banner.textContent='Recovered unfinished draft · review before saving. Reattach any new photo files.';form.querySelector('.modal-head')?.after(banner)}
-function storeDraft(key,form,extra){try{draftStore().setItem(draftStoragePrefix+key,JSON.stringify(captureDraft(form,extra)))}catch{toast('Could not save the editing draft on this device.')}}
-function openHubForm({heading,fields,photos=[],maxPhotos=0,onSave,draftId='new'}){
- const d=$('#editor'),draftKey='hub:'+selected+':'+heading+':'+draftId;let attachmentIds=[...photos],newPhotos=new Map(),dirty=false,submitting=false,closed=false;
- const photoFields=maxPhotos?`<label class="photo-drop-zone" id="hubPhotoDrop"><input id="hubPhotoInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" ${maxPhotos>1?'multiple':''}><span class="photo-drop-icon" aria-hidden="true">+</span><strong>${maxPhotos>1?'Drop photos here or choose files':'Drop a photo here or choose a file'}</strong><span>Up to ${maxPhotos}; 8 MB each after resizing</span></label><div class="photos" id="hubAttachments"></div>`:'';
- d.innerHTML=`<form><div class="modal-head"><h2>${e(heading)}</h2><button class="text-button" type="button" data-close aria-label="Close">×</button></div><div class="form-body">${fields}${photoFields}<p class="form-error" role="alert"></p></div><div class="form-actions"><button type="button" class="ghost" data-close>Cancel</button><button class="primary" type="submit">Save</button></div></form>`;
- const form=d.querySelector('form'),saved=readDraft(draftKey);if(saved){restoreDraft(form,saved);dirty=true}const hubBase=get(selected)?.updatedAt||'',mark=()=>{dirty=true;storeDraft(draftKey,form,{baseStamp:saved?.baseStamp||hubBase})};form.oninput=mark;bindRichEditors(form,mark);
- const release=photo=>{if(photo?.previewUrl){URL.revokeObjectURL(photo.previewUrl);photo.previewUrl=''}};d.addEventListener('close',()=>{closed=true;newPhotos.forEach(release)},{once:true});
- const draw=()=>{const area=$('#hubAttachments');if(!area)return;area.innerHTML=attachmentIds.map(item=>{const key=photoKey(item),pendingPhoto=newPhotos.get(key),url=pendingPhoto?.previewUrl||photoSource(item,'tiny');return `<div class="attachment" data-attachment-id="${e(key)}">${url?`<img src="${e(url)}" alt="Attached photo">`:'<span class="attachment-placeholder">Preparing photo…</span>'}${pendingPhoto?.status==='uploading'?`<span class="attachment-status">Uploading ${pendingPhoto.progress||0}%</span><span class="attachment-progress"><i style="width:${pendingPhoto.progress||0}%"></i></span>`:pendingPhoto?.status==='error'?`<span class="attachment-status error">${e(pendingPhoto.error)}</span>`:''}<button type="button" class="attachment-remove" data-remove-photo="${e(key)}" aria-label="Remove photo">×</button></div>`}).join('')};
- const prepare=async(file,id)=>{newPhotos.set(id,{id,file,name:file.name,status:'preparing'});draw();try{const photo=await compress(file,id);photo.file=file;newPhotos.set(id,photo)}catch(error){newPhotos.set(id,{id,file,name:file.name,status:'error',error:error.message})}if(!closed)draw()};
- $('#hubAttachments')?.addEventListener('click',event=>{const button=event.target.closest('[data-remove-photo]');if(!button)return;const id=button.dataset.removePhoto;release(newPhotos.get(id));newPhotos.delete(id);attachmentIds=attachmentIds.filter(item=>photoKey(item)!==id);dirty=true;draw()});
- const input=$('#hubPhotoInput'),drop=$('#hubPhotoDrop');const process=async fileList=>{const files=[...fileList];if(!files.length)return;const error=form.querySelector('.form-error');if(attachmentIds.length+files.length>maxPhotos){error.textContent=`Keep up to ${maxPhotos} photo${maxPhotos===1?'':'s'}.`;return}for(const file of files){const id=crypto.randomUUID();attachmentIds.push(id);dirty=true;await prepare(file,id)}input.value=''};if(input&&drop){input.onchange=event=>process(event.target.files);for(const name of ['dragenter','dragover'])drop.addEventListener(name,event=>{event.preventDefault();drop.classList.add('drag-over')});drop.ondragleave=()=>drop.classList.remove('drag-over');drop.ondrop=event=>{event.preventDefault();drop.classList.remove('drag-over');process(event.dataTransfer.files)}}draw();
- const close=async()=>{if(submitting)return;if(dirty&&!await ask('Discard changes?','Your unsaved changes will be lost.','Discard',true))return;clearDraft(draftKey);d.close()};d.querySelectorAll('[data-close]').forEach(button=>button.onclick=close);d.oncancel=event=>{event.preventDefault();close()};
- form.onsubmit=async event=>{event.preventDefault();if(submitting)return;submitting=true;const button=form.querySelector('[type=submit]'),error=form.querySelector('.form-error');button.disabled=true;try{if(saved?.baseStamp&&saved.baseStamp!==hubBase&&!await ask('Older draft','This reference changed since you began editing. Review the recovered fields before saving.','Save draft'))return;for(let index=0;index<attachmentIds.length;index++){const key=photoKey(attachmentIds[index]),pendingPhoto=newPhotos.get(key);if(!pendingPhoto)continue;if(!(pendingPhoto.blob instanceof Blob))throw Error(`${pendingPhoto.name||'A photo'} is not ready. Remove it and try again.`);pendingPhoto.status='uploading';pendingPhoto.progress=0;draw();attachmentIds[index]=await uploadCloudinary(pendingPhoto,'note',progress=>{pendingPhoto.progress=progress;draw()});release(pendingPhoto);newPhotos.delete(key)}await onSave(new FormData(form),attachmentIds);clearDraft(draftKey);dirty=false;d.close()}catch(caught){error.textContent=caught.message}finally{submitting=false;button.disabled=false}};d.showModal();requestAnimationFrame(()=>form.querySelector('input,textarea,.rich-editor,select')?.focus())
-}
-function openHomeItemEditor(note,item){item=item||{};openHubForm({draftId:item.id||'new',heading:item.id?'Edit home item':'Add home item',photos:item.photos||[],maxPhotos:12,fields:`${field('title','Name',item.title||'','text',true)}<div class="two">${field('kind','Type',item.kind||'', 'text')}${field('location','Room / location',item.location||'','text')}</div><div class="two">${field('purchaseDate','Purchase date',item.purchaseDate||'','date')}${field('warrantyDate','Warranty until',item.warrantyDate||'','date')}</div><div class="two">${field('seller','Seller / installer',item.seller||'')}${field('price','Price',item.price||'','number')}</div>${area('fields','Details — one Label | Value per line',pairLines(item.fields),8000)}${area('links','Links — one Label | https://… per line',linkLines(item.links),8000)}${richArea('body','Notes',item.body,item.richText!==false)}<p class="small">Examples: Model | ABC-123, Paint color | Evening Shadow, Filter size | 16 × 20 × 1.</p>`,onSave:async(data,photos)=>{const val=name=>String(data.get(name)||'').trim(),title=val('title');if(!title)throw Error('Add a name first.');const next={...item,id:item.id||crypto.randomUUID(),title,kind:val('kind'),location:val('location'),purchaseDate:val('purchaseDate'),warrantyDate:val('warrantyDate'),seller:val('seller'),price:val('price'),fields:parsePairLines(val('fields')),links:parseLinkLines(val('links')),body:sanitizeRichHTML(val('body')),richText:true,photos};const items=hubArray(note,'homeItems');await saveHubCollection(note,'homeItems',item.id?items.map(entry=>entry.id===item.id?next:entry):[...items,next],'Home item saved')}})}
-function openHomeHistoryEditor(note,item){item=item||{};const homeItems=hubArray(note,'homeItems');openHubForm({draftId:item.id||'new',heading:item.id?'Edit maintenance':'Log maintenance',fields:`${field('title','What was done?',item.title||'','text',true)}${select('itemId','Home item',[['','General home'],...homeItems.map(entry=>[entry.id,entry.title])],item.itemId||'')}<div class="two">${field('completedDate','Completed date',item.completedDate||item.date||localDate(),'date',true)}${field('scheduledDate','Originally due',item.scheduledDate||'','date')}</div><div class="two">${field('provider','Provider',item.provider||'')}${field('cost','Cost',item.cost||'','number')}</div>${richArea('body','Notes',item.body,item.richText!==false)}`,onSave:async data=>{const val=name=>String(data.get(name)||'').trim(),title=val('title');if(!title)throw Error('Describe the maintenance first.');const next={...item,id:item.id||crypto.randomUUID(),title,itemId:val('itemId'),completedDate:val('completedDate'),scheduledDate:val('scheduledDate'),provider:val('provider'),cost:val('cost'),body:sanitizeRichHTML(val('body')),richText:true};const items=hubArray(note,'homeHistory');await saveHubCollection(note,'homeHistory',item.id?items.map(entry=>entry.id===item.id?next:entry):[...items,next],'Maintenance saved')}})}
-function openHomeContactEditor(note,item){item=item||{};openHubForm({draftId:item.id||'new',heading:item.id?'Edit contact':'Add contact',fields:`${field('name','Name',item.name||'','text',true)}${field('role','Trade / role',item.role||'')}<div class="two">${field('phone','Phone',item.phone||'','tel')}${field('email','Email',item.email||'','email')}</div>${field('url','Website',item.url||'','url')}${richArea('body','Notes',item.body,item.richText!==false)}`,onSave:async data=>{const val=name=>String(data.get(name)||'').trim(),name=val('name');if(!name)throw Error('Add a name first.');const next={...item,id:item.id||crypto.randomUUID(),name,role:val('role'),phone:val('phone'),email:val('email'),url:val('url'),body:sanitizeRichHTML(val('body')),richText:true};const items=hubArray(note,'homeContacts');await saveHubCollection(note,'homeContacts',item.id?items.map(entry=>entry.id===item.id?next:entry):[...items,next],'Contact saved')}})}
-function packingNoteUpdate(note,changes){const next={...note,...changes,title:NOTE_HUBS.packing.title,updatedAt:new Date().toISOString()};delete next.packingPacks;delete next.packingTemplate;delete next.packingTrips;return next}
-// packingNoteUpdate always strips the legacy packingTemplate/packingTrips fields, so every save
-// must carry a real packingItems array forward — falling back to the migrated current list when
-// the caller's own changes don't already include one (e.g. just toggling Hide Completed) — or a
-// still-legacy-shaped note loses its items outright: they were never written to packingItems, and
-// the fields they used to live in have just been deleted.
-// Any packing save fully re-renders the list, which would otherwise silently discard whatever
-// anyone was mid-typing in a DIFFERENT row's inline editor (not just the row actually being
-// saved). Snapshot every other row still in edit mode first and reopen them afterward, with
-// their typed-but-unsaved text intact, so saving one row never affects any other.
-// Any packing save fully re-renders the list. A row still in edit mode at that point isn't part
-// of the save, so a naive re-render would silently discard whatever it had typed; instead any
-// such row (other than ones this save is itself closing, passed in exceptWraps) is snapshotted
-// beforehand and reopened afterward with its text intact.
-function packingEditSnapshot(exceptWraps){const except=new Set(exceptWraps||[]);return [...$$('#packingItemList .packing-trip-wrap.editing')].filter(wrap=>!except.has(wrap)).map(wrap=>({id:wrap.dataset.packingItemId,value:wrap.querySelector('.packing-item-input')?.value??''}))}
-function restorePackingEdits(note,snapshot){
- for(const entry of snapshot){
-  const existing=packingItems(note).find(item=>item.id===entry.id),isNew=!existing;
-  let wrap=packingRowById(entry.id);
-  if(!wrap){if(!isNew)continue;wrap=insertBlankPackingRow({id:entry.id,title:'',done:false})}
-  if(wrap)openPackingEditUI(wrap,note,existing||{id:entry.id,title:'',done:false},isNew,entry.value);
- }
-}
-async function savePackingNote(note,changes,message='',exceptWraps=null){
- const editing=packingEditSnapshot(exceptWraps);
- const next=packingNoteUpdate(note,{packingItems:packingItems(note),...changes});
- await save(next,{waitForServer:navigator.onLine,base:note});
- // persist() schedules its own render via requestAnimationFrame; left alone it would fire after
- // ours below and wipe out the restored edits with no knowledge of them. Cancel it so there's
- // only the one render+restore cycle here.
- if(renderFrame){cancelAnimationFrame(renderFrame);renderFrame=0;renderFlags={list:false,detail:false,status:false}}
- selected=note.id;renderList();renderDetail();
- if(message)toast(message);
- if(editing.length)restorePackingEdits(next,editing);
- return next;
-}
-function capturePackingLayout(){const positions=new Map(),states=new Map();for(const row of $$('#detail .packing-trip-wrap[data-packing-item-id]')){positions.set(row.dataset.packingItemId,row.getBoundingClientRect().top);states.set(row.dataset.packingItemId,row.classList.contains('done'))}return {positions,states}}
-function animatePackingLayout(previous){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(const row of $$('#detail .packing-trip-wrap[data-packing-item-id]')){const id=row.dataset.packingItemId,oldTop=previous.positions.get(id),wasDone=previous.states.get(id),isDone=row.classList.contains('done'),title=row.querySelector('.packing-trip-row strong');if(wasDone===false&&isDone)title?.classList.add('strike-entering');else if(wasDone===true&&!isDone)title?.classList.add('strike-leaving');if(title?.classList.contains('strike-entering')||title?.classList.contains('strike-leaving'))setTimeout(()=>title.classList.remove('strike-entering','strike-leaving'),500);if(!row.animate)continue;const newTop=row.getBoundingClientRect().top;if(oldTop!==undefined&&Math.abs(oldTop-newTop)>.5)row.animate([{transform:`translateY(${oldTop-newTop}px)`},{transform:'translateY(0)'}],TODO_MOTION)}}
-async function setPackingItemDone(note,itemId,done){const previous=capturePackingLayout(),items=packingItems(note).map(item=>item.id===itemId?{...item,done}:item);await savePackingNote(note,{packingItems:items});toast(done?'Item packed':'Item unpacked',async()=>{const current=get(note.id),row=packingItems(current).find(x=>x.id===itemId);if(!row||row.done!==done)throw Error('This packing item changed.');await savePackingNote(current,{packingItems:packingItems(current).map(x=>x.id===itemId?{...x,done:!done}:x)});});requestAnimationFrame(()=>requestAnimationFrame(()=>animatePackingLayout(previous)))}
-async function deletePackingItem(note,item){const items=packingItems(note).filter(entry=>entry.id!==item.id);await savePackingNote(note,{packingItems:items});toast('Item deleted',async()=>{const current=get(note.id);if(!current||packingItems(current).some(x=>x.id===item.id))throw Error('This packing item has already been restored.');await savePackingNote(current,{packingItems:[...packingItems(current),item]})})}
-async function resetPackingList(note){if(!await ask('Reset packing list?','Every checked-off item will be marked not packed again.','Reset',true))return;await savePackingNote(note,{packingItems:packingItems(note).map(item=>({...item,done:false}))},'Packing list reset')}
-function packingRowById(id){return $(`#packingItemList .packing-trip-wrap[data-packing-item-id="${CSS.escape(id)}"]`)}
-function insertBlankPackingRow(item){
- const list=$('#packingItemList');if(!list)return null;
- $('#detail .packing-panel .hub-empty')?.remove();
- list.insertAdjacentHTML('afterbegin',packingItemMarkup(item));
- return list.firstElementChild;
-}
-function packingEditingRows(){return [...$$('#packingItemList .packing-trip-wrap.editing')].map(wrap=>wrap._packingEdit).filter(Boolean)}
-// Pressing Save (or Enter) on any one row commits every row currently in edit mode together, in
-// a single save — not just the row that was clicked. Otherwise, e.g. adding two new rows and
-// saving only the second would leave the first an orphaned draft (or lose it outright once the
-// list re-renders around a save that never accounted for it).
-async function commitAllPackingEdits(note){
- const rows=packingEditingRows();
- if(!rows.length)return;
- for(const r of rows)r.saveButton.disabled=true;
- let items=packingItems(note);
- const wraps=[];
- for(const r of rows){
-  const title=r.input.value.trim();
-  if(!title&&!r.isNew){r.wrap.classList.remove('editing');r.row.innerHTML=`<strong data-text="${e(r.item.title)}">${e(r.item.title)}</strong>`;continue}
-  wraps.push(r.wrap);
-  const finalTitle=title||'Item';
-  items=r.isNew?[...items,{...r.item,title:finalTitle}]:items.map(entry=>entry.id===r.item.id?{...entry,title:finalTitle}:entry);
- }
- if(!wraps.length)return;
- const message=wraps.length>1?'Items saved':rows.find(r=>r.wrap===wraps[0])?.isNew?'Item added':'Item updated';
- await savePackingNote(note,{packingItems:items},message,wraps);
-}
-// Tapping a row's label swaps it for an inline input + Save, in place, without a full re-render.
-// Saving an existing item with a blank name reverts to its prior title; saving a brand-new one
-// (added via Add Item, not yet persisted) defaults to "Item" instead, since it has no prior title.
-// initialValue lets restorePackingEdits reopen a row with whatever was already typed rather than
-// always starting from the item's saved title (or blank, for a still-unsaved new row).
-function openPackingEditUI(wrap,note,item,isNew,initialValue){
- wrap.classList.add('editing');
- const row=wrap.querySelector('.packing-trip-row');
- row.innerHTML=`<input class="packing-item-input" value="${e(initialValue)}" maxlength="300" placeholder="Item name" aria-label="Item name"><button type="button" class="secondary packing-item-save">Save</button>`;
- const input=row.querySelector('.packing-item-input'),saveButton=row.querySelector('.packing-item-save');
- wrap._packingEdit={item,isNew,input,saveButton,row,wrap};
- input.focus();input.select();
- saveButton.onclick=()=>commitAllPackingEdits(note);
- input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();commitAllPackingEdits(note)}};
-}
-function enterPackingItemEdit(wrap,note,item,isNew){openPackingEditUI(wrap,note,item,isNew,isNew?'':item.title)}
-function addPackingItem(note){
- const item={id:crypto.randomUUID(),title:'',done:false},wrap=insertBlankPackingRow(item);
- if(wrap)enterPackingItemEdit(wrap,note,item,true);
-}
-function bindPackingRowGestures(wrap,note){
- const row=wrap.querySelector('.packing-trip-row');
- let pointer=null,sx=0,sy=0,dx=0,horizontal=false,moved=false,vertical=false;
- const threshold=()=>Math.min(160,Math.max(108,wrap.clientWidth*.3)),reset=()=>{row.classList.remove('dragging');wrap.classList.remove('swiping-right','swiping-left');row.style.transform=''};
- row.onpointerdown=event=>{if(wrap.classList.contains('editing')||event.button!==0)return;pointer=event.pointerId;sx=event.clientX;sy=event.clientY;dx=0;horizontal=moved=vertical=false;row.setPointerCapture?.(pointer)};
- row.onpointermove=event=>{if(event.pointerId!==pointer||vertical)return;const x=event.clientX-sx,y=event.clientY-sy;if(!horizontal&&Math.abs(y)>8&&Math.abs(y)>Math.abs(x)){vertical=true;moved=true;return}if(!horizontal&&Math.abs(x)>8&&Math.abs(x)>Math.abs(y))horizontal=true;if(!horizontal)return;event.preventDefault();moved=true;dx=Math.max(-240,Math.min(240,x));row.classList.add('dragging');row.style.transform=`translateX(${dx}px)`;wrap.classList.toggle('swiping-right',dx>12);wrap.classList.toggle('swiping-left',dx<-12)};
- row.onpointerup=event=>{if(event.pointerId!==pointer)return;pointer=null;const itemId=wrap.dataset.packingItemId,done=wrap.classList.contains('done');
-  if(dx>=threshold()){row.classList.remove('dragging');row.classList.add('completing');navigator.vibrate?.(12);setTimeout(()=>setPackingItemDone(note,itemId,!done).catch(error=>{renderDetail();toast(error.message||'The packing item could not be updated.')}),180);return}
-  if(dx<=-threshold()){
-   row.classList.remove('dragging');const item=packingItems(note).find(entry=>entry.id===itemId);
-   if(!item){reset();return}
-   ask('Delete this item?',`Remove “${item.title}” from your packing list?`,'Delete',true).then(confirmed=>{
-    if(!confirmed){reset();return}
-    row.classList.add('deleting');navigator.vibrate?.(12);
-    setTimeout(()=>deletePackingItem(note,item).catch(error=>{renderDetail();toast(error.message||'This item could not be deleted.')}),180);
-   });
-   return;
+function withViewTransition(direction, update) {
+  const root = document.documentElement;
+  if (activeViewTransition) {
+    transitionToken++;
+    activeViewTransition.skipTransition?.();
+    activeViewTransition = null;
+    delete root.dataset.transition;
+    update();
+    return Promise.resolve();
   }
-  reset();if(!moved){const item=packingItems(note).find(entry=>entry.id===itemId);if(item)enterPackingItemEdit(wrap,note,item,false)}};
- row.onpointercancel=()=>{pointer=null;reset()};
- row.onkeydown=event=>{if(wrap.classList.contains('editing')||(event.key!=='Enter'&&event.key!==' '))return;event.preventDefault();const item=packingItems(note).find(entry=>entry.id===wrap.dataset.packingItemId);if(item)enterPackingItemEdit(wrap,note,item,false)};
+  if (
+    !document.startViewTransition ||
+    document.hidden ||
+    reducedMotion() ||
+    document.getElementsByTagName("*").length > 4000
+  )
+    return Promise.resolve(update());
+  const token = ++transitionToken;
+  root.dataset.transition = direction;
+  const transition = document.startViewTransition(update);
+  activeViewTransition = transition;
+  const clean = () => {
+    if (activeViewTransition === transition) activeViewTransition = null;
+    if (transitionToken === token) delete root.dataset.transition;
+  };
+  transition.finished.then(clean, clean);
+  return transition.finished.catch(() => {});
 }
-function bindPackingSwipes(note){$$('#detail .packing-trip-wrap').forEach(wrap=>bindPackingRowGestures(wrap,note))}
-function bindPackingListControls(note){
- $('#addPackingItem')?.addEventListener('click',()=>addPackingItem(note));
- $('#resetPackingList')?.addEventListener('click',()=>resetPackingList(note));
+const TAB_ORDER = () => Object.keys(titles);
+function tabDirection(fromTab, toTab, fromFood = foodView, toFood = foodView) {
+  if (fromTab !== toTab) {
+    const order = TAB_ORDER();
+    return order.indexOf(toTab) > order.indexOf(fromTab) ? "tab-next" : "tab-prev";
+  }
+  if (fromFood !== toFood) return toFood === "ingredients" ? "tab-next" : "tab-prev";
+  return "";
 }
-function openPhotoGuideEditor(note,guide){guide=guide||{};openHubForm({draftId:guide.id||'new',heading:guide.id?'Edit photography guide':'New photography guide',photos:guide.photos||[],maxPhotos:20,fields:`${field('title','Name',guide.title||'','text',true)}<div class="two">${field('camera','Camera',guide.camera||'')}${field('lens','Lens',guide.lens||'')}</div>${area('settings','Quick Settings — one Label | Value per line',pairLines(guide.settings),8000)}${richArea('body','Notes',guide.body,guide.richText!==false)}`,onSave:async(data,photos)=>{const val=name=>String(data.get(name)||'').trim(),title=val('title');if(!title)throw Error('Add a guide name first.');const next={...guide,id:guide.id||crypto.randomUUID(),title,camera:val('camera'),lens:val('lens'),settings:parsePairLines(val('settings')),body:sanitizeRichHTML(val('body')),richText:true,photos};for(const key of ['location','mapUrl','checklist','photoCaptions'])delete next[key];const guides=hubArray(note,'photoGuides');hubState(note).tab=`guide:${next.id}`;await saveHubCollection(note,'photoGuides',guide.id?guides.map(entry=>entry.id===guide.id?next:entry):[...guides,next],'Photography guide saved')}})}
-async function deleteHubItem(note,key,id,label){if(!await ask(`Delete ${label}?`,'This removes it from the reference.','Delete',true))return;await saveHubCollection(note,key,hubArray(note,key).filter(item=>item.id!==id),`${label} deleted`)}
-async function bindNoteHubActions(note){
- const detail=$('#detail');detail.querySelectorAll('[data-hub-tab]').forEach(button=>button.onclick=()=>{hubState(note).tab=button.dataset.hubTab;hubState(note).scrollTop=0;detail.scrollTop=0;renderDetail()});
- detail.querySelectorAll('[data-hub-photo]').forEach(button=>button.onclick=()=>showNestedHubPhoto(note,Number(button.dataset.hubPhoto),button.dataset.hubPhotoOwner));
- detail.querySelectorAll('[data-hub-action]').forEach(button=>button.onclick=async event=>{event.preventDefault();event.stopPropagation();const action=button.dataset.hubAction,id=button.dataset.itemId;
-  if(action==='add-home-item')return openHomeItemEditor(note);if(action==='edit-home-item')return openHomeItemEditor(note,hubArray(note,'homeItems').find(item=>item.id===id));if(action==='delete-home-item')return deleteHubItem(note,'homeItems',id,'home item');
-  if(action==='add-home-history')return openHomeHistoryEditor(note);if(action==='edit-home-history')return openHomeHistoryEditor(note,hubArray(note,'homeHistory').find(item=>item.id===id));if(action==='delete-home-history')return deleteHubItem(note,'homeHistory',id,'maintenance record');
-  if(action==='add-home-contact')return openHomeContactEditor(note);if(action==='edit-home-contact')return openHomeContactEditor(note,hubArray(note,'homeContacts').find(item=>item.id===id));if(action==='delete-home-contact')return deleteHubItem(note,'homeContacts',id,'contact');
-  if(action==='home-todo'){const item=hubArray(note,'homeItems').find(entry=>entry.id===id);return openEditor(null,'todo',null,{title:item?`Maintain ${item.title}`:'Home maintenance',date:localDate(),sourceHubId:note.id,sourceItemId:item?.id||'',sourceLabel:item?.title||note.title})}
-  if(action==='add-photo-guide')return openPhotoGuideEditor(note);if(action==='edit-photo-guide')return openPhotoGuideEditor(note,hubArray(note,'photoGuides').find(item=>item.id===id));if(action==='delete-photo-guide')return deleteHubItem(note,'photoGuides',id,'photography guide');
- });
- if(noteKind(note)==='packing'){bindPackingListControls(note);bindPackingSwipes(note)}
+function markActiveTab() {
+  for (const b of $$("#nav [data-tab]")) {
+    const active = b.dataset.tab === tab;
+    b.classList.toggle("active", active);
+    if (active) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
 }
-function manageIngredientTags(){const existing=ingredientTags(),d=$('#editor');const row=tag=>`<div class="tag-manager-row" data-tag-id="${e(tag?.id||'')}"><input aria-label="Tag name" value="${e(tag?.title||'')}" maxlength="100" placeholder="Tag name" required><button type="button" class="danger remove-tag" aria-label="Remove tag">×</button></div>`;d.innerHTML=`<form><div class="modal-head"><h2>Ingredient tags</h2><button class="text-button" type="button" data-close aria-label="Close">×</button></div><div class="form-body"><p class="small">Tags group related ingredients, such as Alliums or Proteins. Renaming a tag updates every ingredient that uses it.</p><div id="tagRows">${existing.map(row).join('')}</div><button type="button" class="secondary" id="addTag">Add tag</button><p class="form-error" role="alert"></p></div><div class="form-actions"><button type="button" class="ghost" data-close>Cancel</button><button class="primary">Save</button></div></form>`;const form=d.querySelector('form'),rows=$('#tagRows'),bind=element=>element.querySelector('.remove-tag').onclick=()=>element.remove();rows.querySelectorAll('.tag-manager-row').forEach(bind);$('#addTag').onclick=()=>{rows.insertAdjacentHTML('beforeend',row());bind(rows.lastElementChild);rows.lastElementChild.querySelector('input').focus()};d.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>d.close());form.onsubmit=async event=>{event.preventDefault();const error=form.querySelector('.form-error');try{const values=[...rows.children].map(element=>({id:element.dataset.tagId,title:element.querySelector('input').value.trim()}));if(values.some(item=>!item.title))throw Error('Every tag needs a name.');const lowered=values.map(item=>item.title.toLocaleLowerCase());if(new Set(lowered).size!==lowered.length)throw Error('Tag names must be unique.');const stamp=new Date().toISOString(),keptIds=new Set(),ops=[];for(const value of values){const old=existing.find(tag=>tag.id===value.id);const id=old?.id||crypto.randomUUID();keptIds.add(id);ops.push({id,value:{id,type:'ingredientTag',title:value.title,createdAt:old?.createdAt||stamp,updatedAt:stamp}})}const removed=existing.filter(tag=>!keptIds.has(tag.id));ops.push(...removed.map(tag=>({id:tag.id,value:{...tag,deleted:true,updatedAt:stamp}})));for(const ingredient of ingredients()){const tagIds=(ingredient.tagIds||[]).filter(id=>!removed.some(tag=>tag.id===id));if(tagIds.length!==(ingredient.tagIds||[]).length)ops.push({id:ingredient.id,value:{...ingredient,tagIds,updatedAt:stamp}})}await persist(ops);d.close();render();toast('Ingredient tags updated')}catch(caught){error.textContent=caught.message}};d.showModal()}
-function ingredientRichBody(item){if(!item.body)return '';return item.richText?sanitizeRichHTML(item.body):`<p>${e(item.body).replace(/\r?\n/g,'<br>')}</p>`}
-async function mergeIngredient(source){const choices=ingredients().filter(item=>item.id!==source.id);if(!choices.length){toast('Add another ingredient before merging.');return}const d=$('#editor');d.innerHTML=`<form><div class="modal-head"><h2>Merge ${e(source.title)}</h2><button type="button" class="text-button" data-close aria-label="Close">×</button></div><div class="form-body">${select('target','Keep this ingredient',choices.map(item=>[item.id,item.title]),choices[0].id)}<p class="small">All recipe links, tags, and aliases will move to the ingredient you keep. The original ingredient will be removed.</p><p class="form-error"></p></div><div class="form-actions"><button type="button" class="ghost" data-close>Cancel</button><button class="primary">Continue</button></div></form>`;d.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>d.close());d.querySelector('form').onsubmit=async event=>{event.preventDefault();const target=get(new FormData(event.target).get('target'));if(!target)return;d.close();if(!await ask('Merge ingredients?',`Replace ${source.title} with ${target.title} in every recipe?`,'Merge'))return;const stamp=new Date().toISOString(),aliases=[...(target.aliases||[]),source.title,...(source.aliases||[])].filter((name,index,array)=>name.toLocaleLowerCase()!==target.title.toLocaleLowerCase()&&array.findIndex(other=>other.toLocaleLowerCase()===name.toLocaleLowerCase())===index),tags=[...new Set([...(target.tagIds||[]),...(source.tagIds||[])])],body=target.richText||source.richText?[ingredientRichBody(target),ingredientRichBody(source)].filter(Boolean).join('<p></p>'):[target.body,source.body].filter(Boolean).join('\n\n'),substitutes=[target.substitutes,source.substitutes].filter(Boolean).join('\n'),merged={...target,aliases,tagIds:tags,body,substitutes,photos:target.photos?.length?target.photos:(source.photos||[]),richText:!!(target.richText||source.richText),updatedAt:stamp};const ops=[{id:merged.id,value:merged},{id:source.id,value:{...source,deleted:true,updatedAt:stamp}}];for(const recipe of recipesUsing(source.id))ops.push({id:recipe.id,value:{...recipe,recipeIngredients:recipe.recipeIngredients.map(row=>row.ingredientId===source.id?{...row,ingredientId:target.id}:row),updatedAt:stamp}});await persist(ops);selected=target.id;foodView='ingredients';writeViewHistory();render();toast(`Merged into ${target.title}`)};d.showModal()}
-function field(name,label,value='',type='text',required=false){return `<label>${label}<input name="${name}" type="${type}" value="${e(value)}" ${required?'required':''} ${type==='number'?'min="0" step="any"':''} ${name==='title'?'maxlength="500"':type==='text'?'maxlength="1000"':''}></label>`}
-function noteCategoryField(value='General'){const categories=noteCategories();return `<label>Category<input name="category" type="text" value="${e(value)}" list="note-category-options" maxlength="100" autocomplete="off"><datalist id="note-category-options">${categories.map(category=>`<option value="${e(category)}"></option>`).join('')}</datalist><span class="small">Choose an existing category or type a new one.</span></label>`}
-function area(name,label,value='',max=20000){return `<label>${label}<textarea name="${name}" maxlength="${max}">${e(value)}</textarea></label>`}
-function richArea(name,label,value='',formatted=false,max=20000){const html=formatted?sanitizeRichHTML(value):e(value).replace(/\r?\n/g,'<br>');return `<div class="rich-field"><label for="rich-${name}">${label}</label><div id="rich-${name}" class="rich-editor" contenteditable="true" role="textbox" aria-label="${e(label)}" aria-multiline="true" data-name="${name}" data-max="${max}">${html}</div><textarea name="${name}" hidden>${e(sanitizeRichHTML(html))}</textarea></div>`}
-// Rich-text commands edit the DOM through ranges (execCommand is deprecated), so each editor keeps its own undo history.
-const BOLD_TAGS='strong,b',ZERO_WIDTH='​';
-function caretOffset(editor){const selection=getSelection();if(!selection?.rangeCount||!editor.contains(selection.anchorNode))return null;const range=document.createRange();range.selectNodeContents(editor);range.setEnd(selection.anchorNode,selection.anchorOffset);return range.toString().length}
-function restoreCaret(editor,offset){const range=document.createRange(),walker=document.createTreeWalker(editor,NodeFilter.SHOW_TEXT);let node,left=offset??Infinity;while((node=walker.nextNode())&&left>node.length)left-=node.length;if(node)range.setStart(node,left);else{range.selectNodeContents(editor);range.collapse(false)}const selection=getSelection();selection.removeAllRanges();selection.addRange(range)}
-function selectRange(range){const selection=getSelection();selection.removeAllRanges();selection.addRange(range)}
-function boldAncestor(node,editor){for(let n=node?.nodeType===Node.TEXT_NODE?node.parentElement:node;n&&n!==editor;n=n.parentElement)if(n.matches(BOLD_TAGS))return n;return null}
-const hasContent=node=>!!node.textContent.replaceAll(ZERO_WIDTH,'')||!!node.querySelector?.('br');
-// Moves node out of bold: bold's content before and after node stays bold in copies of the element.
-function unboldAround(node,bold){const range=document.createRange(),right=bold.cloneNode(false),left=bold.cloneNode(false);range.setStartAfter(node);range.setEnd(bold,bold.childNodes.length);right.append(range.extractContents());range.setStart(bold,0);range.setEndBefore(node);left.append(range.extractContents());bold.before(left);bold.after(right);bold.replaceWith(...bold.childNodes);for(const part of [left,right])if(!hasContent(part))part.remove()}
-function selectedTextNodes(range){
- const {startContainer:start,startOffset,endContainer:end,endOffset}=range;
- if(end.nodeType===Node.TEXT_NODE&&endOffset>0&&endOffset<end.length)end.splitText(endOffset);
- if(start.nodeType===Node.TEXT_NODE&&startOffset>0&&startOffset<start.length)range.setStart(start.splitText(startOffset),0);
- const root=range.commonAncestorContainer,nodes=[];if(root.nodeType===Node.TEXT_NODE)return root.length?[root]:[];
- const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
- while(node=walker.nextNode())if(node.length&&range.intersectsNode(node)&&!(node===range.endContainer&&range.endOffset===0)&&!(node===range.startContainer&&range.startOffset===node.length))nodes.push(node);
- return nodes;
+function placeNavIndicator() {
+  const bar = $("#nav .nav-indicator"),
+    active = $("#nav .nav-tab.active");
+  if (!bar) return;
+  if (!active || !active.offsetWidth) {
+    bar.style.opacity = "0";
+    return;
+  }
+  bar.style.opacity = "";
+  bar.style.width = `${Math.max(0, active.offsetWidth - 36)}px`;
+  bar.style.transform = `translateX(${active.offsetLeft + 18}px)`;
+  if (!bar.classList.contains("ready")) requestAnimationFrame(() => bar.classList.add("ready"));
 }
-function toggleBold(editor){
- const selection=getSelection();if(!selection?.rangeCount)return;const range=selection.getRangeAt(0);if(!editor.contains(range.commonAncestorContainer))return;
- if(range.collapsed){
-  // A zero-width character gives the caret a place to type inside (or just outside) the bold text.
-  const bold=boldAncestor(range.startContainer,editor),mark=document.createTextNode(ZERO_WIDTH);
-  if(bold){const tail=document.createRange(),rest=bold.cloneNode(false);tail.setStart(range.startContainer,range.startOffset);tail.setEnd(bold,bold.childNodes.length);rest.append(tail.extractContents());bold.after(mark);if(hasContent(rest))mark.after(rest);if(!hasContent(bold))bold.remove()}
-  else{const strong=document.createElement('strong');strong.append(mark);range.insertNode(strong)}
-  range.setStart(mark,1);range.collapse(true);selectRange(range);return;
- }
- const nodes=selectedTextNodes(range);if(!nodes.length)return;
- if(nodes.every(node=>boldAncestor(node,editor)))for(const node of nodes)for(let bold;bold=boldAncestor(node,editor);)unboldAround(node,bold);
- else for(const node of nodes){if(boldAncestor(node,editor))continue;const previous=node.previousSibling;if(previous?.nodeName==='STRONG')previous.append(node);else{const strong=document.createElement('strong');node.replaceWith(strong);strong.append(node)}}
- range.setStart(nodes[0],0);range.setEnd(nodes.at(-1),nodes.at(-1).length);selectRange(range);
+// Rows that stay slide to their new place; new rows fade up with a short stagger.
+function animateListChanges(list, before) {
+  let entering = 0;
+  const viewport = innerHeight;
+  for (const node of list.children) {
+    const rect = node.getBoundingClientRect();
+    if (rect.bottom < 0 || rect.top > viewport) continue;
+    const oldTop = before.get(node);
+    if (oldTop === undefined)
+      node.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 200,
+        delay: Math.min(entering++, 9) * 14,
+        easing: EASE_OUT,
+        fill: "backwards",
+      });
+    else if (Math.abs(oldTop - rect.top) > 0.5)
+      node.animate([{ transform: `translateY(${oldTop - rect.top}px)` }, { transform: "none" }], {
+        duration: 260,
+        easing: EASE_OUT,
+      });
+  }
 }
-function startList(editor,block,ordered){
- const tag=ordered?'OL':'UL',caret=document.createRange();
- if(block.tagName==='LI'){const list=block.parentElement;if(list.tagName!==tag){const renamed=document.createElement(tag);renamed.append(...list.childNodes);list.replaceWith(renamed)}block.replaceChildren(document.createElement('br'));caret.setStart(block,0)}
- else{const list=document.createElement(tag),item=document.createElement('li');item.append(document.createElement('br'));list.append(item);if(block===editor)editor.replaceChildren(list);else block.replaceWith(list);caret.setStart(item,0)}
- caret.collapse(true);selectRange(caret);
+function categoryCards(page = categoryPageRoot()) {
+  return [...page.querySelectorAll(":scope > .band")].filter((card) => {
+    const rect = card.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < innerHeight;
+  });
 }
-function indentListItem(item,outdent){
- const list=item.parentElement,tag=list.tagName;
- if(!outdent){const previous=item.previousElementSibling;if(previous?.tagName!=='LI')return false;let sub=previous.lastElementChild;if(sub?.tagName!==tag){sub=document.createElement(tag);previous.append(sub)}sub.append(item);return true}
- const following=[];for(let n=item.nextSibling;n;n=n.nextSibling)following.push(n);
- const rest=following.length?document.createElement(tag):null;rest?.append(...following);
- if(list.parentElement?.tagName==='LI'){if(rest)item.append(rest);list.parentElement.after(item)}
- else{const line=document.createElement('div');line.append(...item.childNodes);if(!line.firstChild)line.append(document.createElement('br'));list.after(line);if(rest)line.after(rest);item.remove()}
- if(!list.children.length)list.remove();return true;
+function stageCategoryCards(page) {
+  if (reducedMotion()) return;
+  for (const card of categoryCards(page)) card.style.opacity = ".97";
 }
-function bindRichEditors(form,markDirty){const placeCaret=node=>{const selection=getSelection(),range=document.createRange();range.selectNodeContents(node);range.collapse(false);selection.removeAllRanges();selection.addRange(range)};const selectionNode=editor=>{const selection=getSelection();if(!selection?.rangeCount)return null;let node=selection.anchorNode;if(node?.nodeType===Node.TEXT_NODE)node=node.parentElement;return node&&editor.contains(node)?node:null};for(const editor of $$('.rich-editor')){if(!form.contains(editor))continue;const field=form.elements[editor.dataset.name],max=Number(editor.dataset.max)||20000;let last=field.value;const sync=()=>{const html=sanitizeRichHTML(editor.innerHTML);if(plainRichText(html,true).length>max){editor.innerHTML=last;placeCaret(editor);return false}last=html;field.value=html;markDirty();return true};
- const history=[{html:editor.innerHTML,caret:null,typing:false}];let position=0,typedAt=0;
- const remember=(typing=false)=>{const html=editor.innerHTML;if(html===history[position].html)return;const entry={html,caret:caretOffset(editor),typing},now=Date.now();history.length=position+1;if(typing&&history[position].typing&&now-typedAt<1000)history[position]=entry;else{history.push(entry);if(history.length>100)history.shift();position=history.length-1}if(typing)typedAt=now};
- const travel=step=>{const next=position+step;if(next<0||next>=history.length)return;position=next;editor.innerHTML=history[position].html;restoreCaret(editor,history[position].caret);sync()};
- const command=action=>{editor.focus();action();if(sync())remember()};
- editor.addEventListener('input',()=>{if(sync())remember(true)});
- editor.addEventListener('beforeinput',event=>{if(event.inputType==='historyUndo'||event.inputType==='historyRedo'){event.preventDefault();travel(event.inputType==='historyUndo'?-1:1)}});
- editor.addEventListener('paste',event=>{event.preventDefault();const html=event.clipboardData?.getData('text/html'),text=event.clipboardData?.getData('text/plain')||'',safe=html?sanitizeRichHTML(html):e(text).replace(/\r?\n/g,'<br>');command(()=>{const selection=getSelection();if(!selection?.rangeCount||!editor.contains(selection.getRangeAt(0).commonAncestorContainer))placeCaret(editor);const range=getSelection().getRangeAt(0),template=document.createElement('template');template.innerHTML=safe;const end=template.content.lastChild;range.deleteContents();if(!end)return;range.insertNode(template.content);range.setStartAfter(end);range.collapse(true);selectRange(range)})});
- editor.addEventListener('keydown',event=>{const modifier=event.metaKey||event.ctrlKey,key=event.key.toLowerCase();if(modifier&&!event.altKey&&(key==='z'||key==='y')){event.preventDefault();travel(key==='y'||event.shiftKey?1:-1);return}if(modifier&&key==='b'){event.preventDefault();command(()=>toggleBold(editor));return}const node=selectionNode(editor),item=node?.closest?.('li');if(event.key==='Tab'&&item){event.preventDefault();command(()=>{const caret=caretOffset(editor);if(indentListItem(item,event.shiftKey))restoreCaret(editor,caret)});return}if(event.key===' '&&!modifier&&!event.altKey){let block=node;while(block&&block!==editor&&!['DIV','P','LI'].includes(block.tagName))block=block.parentElement;const marker=(block||editor).textContent.replaceAll(ZERO_WIDTH,'').trim();if(['1.','•','-','*'].includes(marker)){event.preventDefault();command(()=>startList(editor,block||editor,marker==='1.'))}}});editor.addEventListener('blur',sync)}}
-function select(name,label,options,value){return `<label>${label}<select name="${name}">${options.map(([v,l])=>`<option value="${v}" ${v===value?'selected':''}>${l}</option>`).join('')}</select></label>`}
-function photoKey(photo){return typeof photo==='string'?photo:photo?.id}
-const CLOUDINARY_DELIVERY={thumb:'f_auto,q_auto:eco,c_fill,g_auto,w_640,h_480',tiny:'f_auto,q_auto:eco,c_fill,g_auto,w_240,h_180',detail:'f_auto,q_auto,c_limit,w_1400,h_1400',lightbox:'f_auto,q_auto:good,c_limit,w_2400,h_2400'};
-function photoSource(photo,variant='original'){const url=typeof photo==='string'?photos.get(photo)?.data||'':photo?.url||'';const transform=CLOUDINARY_DELIVERY[variant],marker='/image/upload/';return transform&&url.startsWith('https://res.cloudinary.com/')&&url.includes(marker)?url.replace(marker,`${marker}${transform}/`):url}
-const MAX_IMAGE_BYTES=8*1024*1024;
-const canvasJPEG=canvas=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Could not resize this photo.')),'image/jpeg',.9));
-function uploadRequest(url,form,onProgress){return new Promise((resolve,reject)=>{const request=new XMLHttpRequest();request.open('POST',url);request.upload.onprogress=event=>{if(event.lengthComputable)onProgress?.(Math.round(event.loaded/event.total*100))};request.onerror=()=>reject(Error('Cloudinary could not upload this photo.'));request.onload=()=>{let result={};try{result=JSON.parse(request.responseText||'{}')}catch{}if(request.status<200||request.status>=300){reject(Error(result?.error?.message||'Cloudinary could not upload this photo.'));return}resolve(result)};request.send(form)})}
-async function uploadCloudinary(photo,type,onProgress){if(!navigator.onLine)throw Error('Connect to the internet to upload photos to Cloudinary. You can save the entry without photos while offline.');const blob=photo.blob,remote=type==='recipe'&&photo.remoteUrl?validatePhotoUrl(photo.remoteUrl):'';if(!remote&&(!(blob instanceof Blob)||blob.size>MAX_IMAGE_BYTES))throw Error('This photo is still larger than 8 MB.');let authorization={};try{const response=await fetch(UPLOAD_SIGNER,{method:'POST',headers:{Authorization:`Bearer ${await cloud.token()}`,'Content-Type':'application/json'},body:JSON.stringify({type})});try{authorization=await response.json()}catch{}if(!response.ok)throw Error(authorization?.error||'Photo upload authorization failed.')}catch(error){throw Error(error.message||'Photo upload authorization failed.')}const {cloudName,apiKey,signature,parameters}=authorization,expectedFolder=({recipe:'Red Ridge/Recipes',ingredient:'Red Ridge/Ingredients',note:'Red Ridge/Notes',car:'Red Ridge/Cars',maintenance:'Red Ridge/Cars/Maintenance'})[type],keys=parameters&&Object.keys(parameters).sort();if(!/^[A-Za-z0-9_-]+$/.test(cloudName||'')||!/^[A-Za-z0-9_-]+$/.test(apiKey||'')||!/^[a-f0-9]{40}$/.test(signature||'')||JSON.stringify(keys)!==JSON.stringify(['asset_folder','overwrite','public_id','timestamp','upload_preset'])||parameters.asset_folder!==expectedFolder||parameters.overwrite!=='false'||!/^rr_[a-f0-9]{32}$/.test(parameters.public_id||'')||!/^[0-9]{10}$/.test(parameters.timestamp||'')||Math.abs(Date.now()/1000-Number(parameters.timestamp))>300||!/^[A-Za-z0-9_-]+$/.test(parameters.upload_preset||''))throw Error('The upload service returned an invalid authorization.');const form=new FormData();if(remote)form.append('file',remote);else form.append('file',blob,photo.name||'red-ridge-photo.jpg');form.append('api_key',apiKey);form.append('signature',signature);for(const [key,value]of Object.entries(parameters))form.append(key,value);const result=await uploadRequest(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,form,onProgress);if(typeof result.secure_url!=='string'||!result.secure_url.startsWith(`https://res.cloudinary.com/${cloudName}/image/upload/`)||typeof result.public_id!=='string'||result.public_id!==parameters.public_id)throw Error('Cloudinary returned an unexpected photo address.');return {id:photo.id,url:result.secure_url,publicId:result.public_id,width:Number(result.width)||null,height:Number(result.height)||null,bytes:Number(result.bytes)||null}}
-async function compress(file,id=crypto.randomUUID()){if(file.size>80*1024*1024)throw Error('Choose photos smaller than 80 MB.');if(!/^image\/(jpeg|png|webp|avif)$/.test(file.type))throw Error('Use JPEG, PNG, WebP, or AVIF photos.');if(file.size<=MAX_IMAGE_BYTES)return {id,blob:file,previewUrl:URL.createObjectURL(file),name:file.name||'red-ridge-photo',bytes:file.size,status:'ready',progress:0};const bitmap=await createImageBitmap(file);let scale=Math.min(1,Math.sqrt((MAX_IMAGE_BYTES*.9)/file.size)),w=Math.max(1,Math.floor(bitmap.width*scale)),h=Math.max(1,Math.floor(bitmap.height*scale)),blob;const canvas=document.createElement('canvas');for(let attempt=0;attempt<12;attempt++){canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(bitmap,0,0,w,h);blob=await canvasJPEG(canvas);if(blob.size<=MAX_IMAGE_BYTES)break;const step=Math.min(.9,Math.sqrt((MAX_IMAGE_BYTES*.9)/blob.size));w=Math.max(1,Math.floor(w*step));h=Math.max(1,Math.floor(h*step))}bitmap.close();if(!blob||blob.size>MAX_IMAGE_BYTES)throw Error('This photo could not be reduced below 8 MB.');return {id,blob,previewUrl:URL.createObjectURL(blob),name:'red-ridge-photo.jpg',bytes:blob.size,status:'ready',progress:0}}
-const activeIngredientPhotoUploads=new Set();
-function ingredientPhotoDropTarget(event){return event.target.closest?.('[data-ingredient-photo-drop]')}
-function setIngredientPhotoDropState(id,state,label){document.querySelectorAll(`[data-ingredient-photo-drop="${CSS.escape(id)}"]`).forEach(target=>{target.classList.toggle('drag-over',state==='drag');target.classList.toggle('uploading',state==='upload');target.textContent=label||'Drop photo here'})}
-async function saveDroppedIngredientPhoto(id,file){if(activeIngredientPhotoUploads.has(id))return;const original=get(id);if(!original||original.type!=='ingredient'||original.deleted)return;if(original.photos?.length){toast('This ingredient already has a photo. Use Edit to replace it.');return}activeIngredientPhotoUploads.add(id);let prepared;try{setIngredientPhotoDropState(id,'upload','Preparing…');prepared=await compress(file);setIngredientPhotoDropState(id,'upload','Uploading 0%');const uploaded=await uploadCloudinary(prepared,'ingredient',progress=>setIngredientPhotoDropState(id,'upload',`Uploading ${progress}%`)),latest=get(id);if(!latest||latest.deleted)throw Error('This ingredient no longer exists.');if(latest.photos?.length)throw Error('This ingredient already received a photo.');await save({...latest,photos:[uploaded]},{waitForServer:navigator.onLine});renderList();renderDetail();toast('Ingredient photo added')}catch(error){setIngredientPhotoDropState(id,'',null);toast(error.message||'The photo could not be added.')}finally{if(prepared?.previewUrl)URL.revokeObjectURL(prepared.previewUrl);activeIngredientPhotoUploads.delete(id)}}
-function bindIngredientPhotoDrops(container){container.addEventListener('dragenter',event=>{const target=ingredientPhotoDropTarget(event);if(!target)return;event.preventDefault();setIngredientPhotoDropState(target.dataset.ingredientPhotoDrop,'drag','Drop to upload')});container.addEventListener('dragover',event=>{const target=ingredientPhotoDropTarget(event);if(!target)return;event.preventDefault();event.dataTransfer.dropEffect='copy'});container.addEventListener('dragleave',event=>{const target=ingredientPhotoDropTarget(event);if(!target||target.contains(event.relatedTarget))return;setIngredientPhotoDropState(target.dataset.ingredientPhotoDrop,'',null)});container.addEventListener('drop',event=>{const target=ingredientPhotoDropTarget(event);if(!target)return;event.preventDefault();event.stopPropagation();suppressListClickUntil=performance.now()+500;const files=[...event.dataTransfer.files];if(files.length!==1){setIngredientPhotoDropState(target.dataset.ingredientPhotoDrop,'',null);toast('Drop one photo at a time.');return}saveDroppedIngredientPhoto(target.dataset.ingredientPhotoDrop,files[0])})}
-function ingredientLookup(name,drafts=new Map(),excludeId=''){const key=String(name||'').trim().toLocaleLowerCase();if(!key)return null;return [...ingredients(),...drafts.values()].find(item=>item.id!==excludeId&&[item.title,...(item.aliases||[])].some(value=>String(value).trim().toLocaleLowerCase()===key))||null}
-function ingredientDatalist(drafts){return `<datalist id="ingredient-options">${[...ingredients(),...drafts.values()].sort(alpha).map(item=>`<option value="${e(item.title)}"></option>`).join('')}</datalist>`}
-function recipeIngredientRow(item={}){return `<div class="recipe-ingredient-row" draggable="true" data-row-id="${e(item.id||crypto.randomUUID())}"><button type="button" class="ingredient-drag" aria-label="Move ingredient">⋮⋮</button><label><input aria-label="Amount" name="ingredientAmount" value="${e(item.amount||'')}" maxlength="100" placeholder="Amount"></label><label class="ingredient-name-field"><input aria-label="Ingredient" name="ingredientName" value="${e(item.ingredientId?ingredientName(item.ingredientId):item.name||'')}" data-ingredient-id="${e(item.ingredientId||'')}" list="ingredient-options" maxlength="200" autocomplete="off" placeholder="Ingredient"><button type="button" class="inline-ingredient-add" hidden></button></label><label><input aria-label="Notes" name="ingredientNotes" value="${e(item.notes||'')}" maxlength="300" placeholder="Notes"></label><button type="button" class="ingredient-remove" aria-label="Remove ingredient">×</button></div>`}
-function recipeIngredientEditor(recipe){const rows=recipe.recipeIngredients?.length?recipe.recipeIngredients:[{}];return `<fieldset class="recipe-ingredient-editor"><legend>Ingredients</legend><div id="recipeIngredientRows">${rows.map(recipeIngredientRow).join('')}</div><button type="button" class="secondary" id="addIngredientRow">Add ingredient</button></fieldset>`}
-function bindRecipeIngredientEditor(form,drafts,markDirty){const container=form.querySelector('#recipeIngredientRows');if(!container)return;const refreshOptions=()=>{form.querySelector('#ingredient-options')?.remove();container.insertAdjacentHTML('afterend',ingredientDatalist(drafts))};const bindRow=row=>{const input=row.querySelector('[name=ingredientName]'),add=row.querySelector('.inline-ingredient-add');const resolve=()=>{const match=ingredientLookup(input.value,drafts);input.dataset.ingredientId=match?.id||'';const name=input.value.trim();add.hidden=!name||!!match;add.textContent=name?`Add “${name}” to Ingredients`:''};input.addEventListener('input',()=>{resolve();markDirty()});input.addEventListener('change',resolve);add.onclick=()=>{const name=input.value.trim();if(!name)return;const found=ingredientLookup(name,drafts);if(found){input.dataset.ingredientId=found.id;input.value=found.title}else{const item={id:crypto.randomUUID(),type:'ingredient',title:name,aliases:[],tagIds:[],hidden:false,body:'',substitutes:'',photos:[],richText:true,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};drafts.set(item.id,item);input.dataset.ingredientId=item.id;input.value=item.title;refreshOptions()}add.hidden=true;markDirty()};row.querySelector('.ingredient-remove').onclick=()=>{if(container.children.length===1){row.querySelectorAll('input').forEach(field=>field.value='');input.dataset.ingredientId='';resolve()}else row.remove();markDirty()};resolve()};container.querySelectorAll('.recipe-ingredient-row').forEach(bindRow);$('#addIngredientRow').onclick=()=>{container.insertAdjacentHTML('beforeend',recipeIngredientRow());bindRow(container.lastElementChild);markDirty()};let dragged=null;container.addEventListener('dragstart',event=>{dragged=event.target.closest('.recipe-ingredient-row');if(!dragged){event.preventDefault();return}dragged.classList.add('dragging')});container.addEventListener('dragover',event=>{if(!dragged)return;event.preventDefault();const target=event.target.closest('.recipe-ingredient-row');if(!target||target===dragged)return;const rect=target.getBoundingClientRect();container.insertBefore(dragged,event.clientY<rect.top+rect.height/2?target:target.nextSibling)});container.addEventListener('dragend',()=>{dragged?.classList.remove('dragging');dragged=null;markDirty()});container.addEventListener('keydown',event=>{const handle=event.target.closest('.ingredient-drag');if(!handle||!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();const row=handle.closest('.recipe-ingredient-row'),sibling=event.key==='ArrowUp'?row.previousElementSibling:row.nextElementSibling;if(!sibling)return;if(event.key==='ArrowUp')container.insertBefore(row,sibling);else container.insertBefore(sibling,row);handle.focus();markDirty()});refreshOptions()}
-function collectRecipeIngredients(form,drafts){const result=[];for(const row of form.querySelectorAll('.recipe-ingredient-row')){const amount=row.querySelector('[name=ingredientAmount]').value.trim(),input=row.querySelector('[name=ingredientName]'),notes=row.querySelector('[name=ingredientNotes]').value.trim(),name=input.value.trim();if(!amount&&!name&&!notes)continue;let item=ingredientLookup(name,drafts);if(!item&&input.dataset.ingredientId)item=get(input.dataset.ingredientId);if(!item)throw Error(`Choose “${name||'the ingredient'}” from the list or add it to Ingredients.`);result.push({id:row.dataset.rowId||crypto.randomUUID(),ingredientId:item.id,amount,notes})}return result}
-function ingredientFields(item){const tags=ingredientTags();return `${field('title','Ingredient name',item.title||'','text',true)}${field('aliases','Aliases (comma separated)',(item.aliases||[]).join(', '))}${area('substitutes','Substitutes',item.substitutes||'',4000)}${richArea('body','Cooking notes',item.body,item.richText)}<fieldset class="ingredient-tag-picker"><legend>Tags</legend>${tags.length?tags.map(tag=>`<label class="check"><input type="checkbox" name="tagIds" value="${e(tag.id)}" ${(item.tagIds||[]).includes(tag.id)?'checked':''}>${e(tag.title)}</label>`).join(''):'<p class="small">No tags yet. Use Manage tags in the Ingredients tab.</p>'}</fieldset><label class="check"><input type="checkbox" name="hidden" ${item.hidden?'checked':''}>Hide from the Ingredients list</label><p class="small">Hidden ingredients remain available in recipe autocomplete and direct links.</p>`}
-function openEditor(record=null,kind=null,carId=null,prefill=null){
- const type=kind||record?.type||(tab==='recipes'?(foodView==='ingredients'?'ingredient':'recipe'):({notes:'note',cars:'car',todos:'todo'})[tab]);if(!type)return;
- const r=record||prefill||{},d=$('#editor'),drafts=new Map(),draftKey='entry:'+type+':'+(record?.id||carId||'new'),saved=readDraft(draftKey),draftRecordId=record?.id||saved?.recordId||crypto.randomUUID();let attachmentIds=[...(record?.photos||[])],newPhotos=new Map(),removed=false;
- d.classList.toggle('note-editor',type==='note');
- let noteBody='';
- let fields=type==='todo'?`<label>To-Do<textarea class="todo-title" name="title" maxlength="300" rows="1" required autofocus>${e(r.title||'')}</textarea></label>`:type==='ingredient'?ingredientFields(r):field('title',({recipe:'What did you cook?',note:'Title',car:'Name',maintenance:'What was done?',reminder:'What needs doing?'})[type],r.title||'','text',true);
- if(type==='recipe')fields+=select('category','Category',RECIPE_CATEGORIES.map(category=>[category,category]),recipeCategory(r))+field('date','Date',r.date||localDate(),'date',true)+field('servings','Original servings (optional)',r.servings||'','number')+recipeIngredientEditor(r)+(r.ingredients?richArea('ingredients','Legacy ingredients',r.ingredients,r.richText):'')+richArea('method','Method',r.method,r.richText)+richArea('body','Notes',r.body,r.richText);
- if(type==='note'){fields+=noteCategoryField(r.category||'General')+`<label class="check"><input name="pinned" type="checkbox" ${record?.pinned?'checked':''}>Pin this note</label>`;noteBody=richArea('body','Note',r.body,r.richText)}
- if(type==='car')fields+=`<div class="two">${field('year','Year',r.year,'number')}${field('make','Make',r.make)}</div>${field('model','Model / trim',r.model)}${field('owner','Owner',r.owner)}${select('status','Ownership',[['current','Currently owned'],['past','Previously owned']],r.status||'current')}<div class="two">${field('ownedFrom','Owned from',r.ownedFrom,'date')}${field('ownedTo','Owned until',r.ownedTo,'date')}</div><div class="two">${field('odometer','Odometer',r.odometer,'number')}${select('unit','Units',[['mi','Miles'],['km','Kilometers']],r.unit||'mi')}</div>${field('vin','VIN',r.vin)}${richArea('body','Details & memories',r.body,r.richText)}`;
- if(type==='todo')fields+=`${!record?'<label class="check recurring-check"><input name="recurring" type="checkbox">Set recurring</label>':''}<label><span id="todoDateLabel">Due date</span><input class="todo-date" name="date" type="text" value="${e(shortTodoDate(r.date))}" inputmode="numeric" autocomplete="off" placeholder="MM/DD/YY" maxlength="8" required></label>${!record?`<div id="recurringFields" hidden>${select('intervalMonths','Frequency',Array.from({length:12},(_,i)=>[String(i+1),`Every ${i+1} month${i?'s':''}`]),'6')}<p class="small">Each To-Do appears seven days before its due date. The schedule stays anchored to the start date.</p></div>`:''}`;
- if(type==='maintenance'||type==='reminder')fields+=field('date',type==='maintenance'?'Date':'Due date (optional)',r.date||(type==='maintenance'?localDate():''),'date',type==='maintenance')+field('mileage',type==='maintenance'?'Odometer':'Due at odometer (optional)',r.mileage,'number')+(type==='maintenance'?field('cost','Cost (USD)',r.cost,'number')+field('provider','Shop / provider',r.provider):'')+area('body','Notes',r.body);
- const maxPhotos=type==='car'?100:type==='ingredient'?1:12;if(['recipe','ingredient','car','maintenance'].includes(type))fields+=`<label class="photo-drop-zone" id="photoDropZone"><input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" ${maxPhotos>1?'multiple':''}><span class="photo-drop-icon" aria-hidden="true">+</span><strong>${maxPhotos>1?'Drop photos here or choose files':'Drop a photo here or choose a file'}</strong><span>JPEG, PNG, WebP, or AVIF</span></label><p class="small">Photos up to 8 MB keep their original dimensions. Larger photos are scaled down until they fit. Images are never enlarged.${maxPhotos>1?` Select multiple photos at once. Up to ${maxPhotos} per entry.`:''}</p><div id="attachments" class="photos"></div>`;
- const heading=`${record?'Edit':'New'} ${({recipe:'recipe entry',ingredient:'ingredient',note:'note',car:'car',todo:'To-Do',maintenance:'maintenance log',reminder:'reminder'})[type]}`,actions=`${record&&['maintenance','reminder','todo'].includes(type)?'<button type="button" class="danger" id="deleteChild">Delete</button>':''}${record?.type==='todo'&&record.scheduleId?'<button type="button" class="secondary" id="cancelTodoReminder">Cancel reminder</button>':''}${record?.type==='todo'?`<button type="button" class="secondary" id="toggleTodo">${record.done?'Restore':'Complete'}</button>`:''}<button type="button" class="ghost" data-close>Cancel</button><button class="primary" type="submit">Save</button>`;
- d.innerHTML=type==='note'?`<form class="note-editor-form"><div class="modal-head"><h2>${e(heading)}</h2><button class="text-button" type="button" data-close aria-label="Close editor">×</button></div><div class="form-body note-editor-meta">${fields}<p class="form-error" role="alert"></p></div><div class="note-editor-content">${noteBody}</div><div class="form-actions">${actions}</div></form>`:`<form><div class="modal-head"><h2>${e(heading)}</h2><button class="text-button" type="button" data-close aria-label="Close editor">×</button></div><div class="form-body">${fields}${r.sourceHubId?`<button type="button" class="ghost" id="openTodoSource">Open ${e(r.sourceLabel||'linked reference')}</button>`:''}<p class="form-error" role="alert"></p></div><div class="form-actions">${actions}</div></form>`;
- let dirty=false,submitting=false;const form=d.querySelector('form');if(saved){for(const item of saved.ingredients||[])drafts.set(item.id,item);const rows=form.querySelector('#recipeIngredientRows');if(rows&&saved.rows?.length)rows.innerHTML=saved.rows.map(item=>recipeIngredientRow({...item,ingredientId:'',name:item.name})).join('');restoreDraft(form,saved);dirty=true}const markDirty=()=>{dirty=true;storeDraft(draftKey,form,{recordId:draftRecordId,ingredients:[...drafts.values()],baseStamp:saved?.baseStamp||record?.updatedAt||'',baseRecord:saved?.baseRecord||record||null})};form.oninput=markDirty;bindRichEditors(form,markDirty);bindRecipeIngredientEditor(form,drafts,markDirty);if(saved?.baseStamp&&record&&saved.baseStamp!==record.updatedAt){form.querySelector('.draft-restored').textContent='Recovered draft from an older version. Conflicting changes will not overwrite the saved entry.';}
- const releasePhoto=photo=>{if(photo?.previewUrl){URL.revokeObjectURL(photo.previewUrl);photo.previewUrl=''}};const releasePreviews=()=>newPhotos.forEach(releasePhoto);d.addEventListener('close',releasePreviews,{once:true});
- const close=async()=>{if(submitting)return;if(dirty&&!await ask('Discard changes?','Your unsaved changes will be lost.','Discard',true))return;clearDraft(draftKey);removed=true;d.close()};d.querySelectorAll('[data-close]').forEach(button=>button.onclick=close);d.oncancel=event=>{event.preventDefault();close()};d.querySelector('[name=recurring]')?.addEventListener('change',event=>{$('#recurringFields').hidden=!event.target.checked;$('#todoDateLabel').textContent=event.target.checked?'Start date':'Due date';dirty=true});
- const statusText=photo=>photo?.status==='preparing'?'Preparing…':photo?.status==='uploading'?`Uploading ${photo.progress||0}%`:photo?.status==='error'?(photo.error||'Photo failed'):photo?.status==='uploaded'?'Uploaded':'Ready';
- const drawAttachments=()=>{const area=$('#attachments');if(!area)return;area.innerHTML=attachmentIds.map(item=>{const key=photoKey(item),pendingPhoto=newPhotos.get(key),url=pendingPhoto?.previewUrl||photoSource(item,'tiny'),status=pendingPhoto?statusText(pendingPhoto):'';return `<div class="attachment" data-attachment-id="${e(key)}">${url?`<img src="${e(url)}" alt="Attached photo" loading="lazy" decoding="async">`:'<span class="attachment-placeholder">Preparing photo…</span>'}${pendingPhoto?`<span class="attachment-status ${pendingPhoto.status==='error'?'error':''}">${e(status)}</span>${pendingPhoto.status==='uploading'?`<span class="attachment-progress"><i style="width:${Math.max(0,Math.min(100,pendingPhoto.progress||0))}%"></i></span>`:''}${pendingPhoto.status==='error'?`<button type="button" class="attachment-retry" data-retry-photo="${e(key)}">Retry</button>`:''}`:''}<button type="button" class="attachment-remove" data-remove-photo="${e(key)}" aria-label="Remove photo">×</button></div>`}).join('')};
- const updateAttachmentStatus=photo=>{const card=$('#attachments')?.querySelector(`[data-attachment-id="${CSS.escape(photo.id)}"]`),status=card?.querySelector('.attachment-status'),bar=card?.querySelector('.attachment-progress i');if(status)status.textContent=statusText(photo);if(bar)bar.style.width=`${Math.max(0,Math.min(100,photo.progress||0))}%`};
- const preparePhoto=async(file,id)=>{const previous=newPhotos.get(id);releasePhoto(previous);newPhotos.set(id,{id,file,name:file.name||'red-ridge-photo',status:'preparing',progress:0});drawAttachments();try{const photo=await compress(file,id);photo.file=file;newPhotos.set(id,photo)}catch(error){newPhotos.set(id,{id,file,name:file.name||'red-ridge-photo',status:'error',progress:0,error:error.message})}if(!removed)drawAttachments()};
- const attachmentArea=$('#attachments');attachmentArea?.addEventListener('click',event=>{const remove=event.target.closest('[data-remove-photo]'),retry=event.target.closest('[data-retry-photo]');if(remove){const key=remove.dataset.removePhoto;releasePhoto(newPhotos.get(key));newPhotos.delete(key);attachmentIds=attachmentIds.filter(item=>photoKey(item)!==key);dirty=true;drawAttachments();return}if(retry){const photo=newPhotos.get(retry.dataset.retryPhoto);if(photo?.file)preparePhoto(photo.file,photo.id)}});drawAttachments();
- const photoInput=$('#photoInput'),dropZone=$('#photoDropZone');if(photoInput&&dropZone){const processPhotos=async files=>{files=[...files];if(!files.length)return;const button=form.querySelector('[type=submit]');button.disabled=true;photoInput.disabled=true;dropZone.classList.add('processing');try{if(attachmentIds.length+files.length>maxPhotos)throw Error(`Keep up to ${maxPhotos} photo${maxPhotos===1?'':'s'} per entry.`);const queued=files.map(file=>({file,id:crypto.randomUUID()}));for(const {file,id} of queued){attachmentIds.push(id);newPhotos.set(id,{id,file,name:file.name||'red-ridge-photo',status:'preparing',progress:0})}dirty=true;drawAttachments();for(const {file,id} of queued){if(removed)return;await preparePhoto(file,id)}form.querySelector('.form-error').textContent=''}catch(error){form.querySelector('.form-error').textContent=error.message}finally{button.disabled=false;photoInput.disabled=false;photoInput.value='';dropZone.classList.remove('processing','drag-over')}};photoInput.addEventListener('change',event=>processPhotos(event.target.files));for(const name of ['dragenter','dragover'])dropZone.addEventListener(name,event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';dropZone.classList.add('drag-over')});dropZone.addEventListener('dragleave',event=>{if(!dropZone.contains(event.relatedTarget))dropZone.classList.remove('drag-over')});dropZone.addEventListener('drop',event=>{event.preventDefault();dropZone.classList.remove('drag-over');processPhotos(event.dataTransfer.files)})}
- $('#deleteChild')?.addEventListener('click',async()=>{d.close();if(record.type==='todo')await removeTodo(record);else await removeRecord(record)});$('#toggleTodo')?.addEventListener('click',async()=>{await setTodoDone(record,!record.done);d.close()});$('#cancelTodoReminder')?.addEventListener('click',async()=>{const schedule=get(record.scheduleId);d.close();await cancelSchedule(schedule)});$('#openTodoSource')?.addEventListener('click',()=>{d.close();tab='notes';filter='all';selected=r.sourceHubId;writeViewHistory();render()});
- form.onsubmit=async event=>{event.preventDefault();if(submitting)return;submitting=true;const button=form.querySelector('[type=submit]'),error=form.querySelector('.form-error');button.disabled=true;try{if(saved?.baseStamp&&record&&saved.baseStamp!==record.updatedAt&&!saved.baseRecord&&!await ask('Older draft','This draft was created from an older saved version. Saving may overwrite fields changed elsewhere. Continue?','Save draft'))return;const data=new FormData(form),val=name=>String(data.get(name)||'').trim();if(!val('title'))throw Error('Add a title first.');const stamp=new Date().toISOString();let next={...(saved?.baseRecord||record),id:draftRecordId,type,title:val('title'),createdAt:record?.createdAt||stamp,updatedAt:stamp};const fieldsByType={recipe:['category','date','ingredients','method','body'],ingredient:['substitutes','body'],note:['category','body'],car:['year','make','model','owner','status','ownedFrom','ownedTo','odometer','unit','vin','body'],todo:['date'],maintenance:['date','mileage','cost','provider','body'],reminder:['date','mileage','body']};for(const key of fieldsByType[type])next[key]=val(key);
-   if(type==='recipe'){next.recipeIngredients=collectRecipeIngredients(form,drafts);const servings=val('servings');if(servings&&(!Number.isFinite(Number(servings))||Number(servings)<=0||Number(servings)>1000))throw Error('Enter a valid serving count.');if(servings)next.servings=Number(servings);else delete next.servings;}if(type==='ingredient'){const duplicate=ingredientLookup(next.title,new Map(),next.id);if(duplicate)throw Error(`“${duplicate.title}” already uses that name or alias.`);next.aliases=val('aliases').split(',').map(value=>value.trim()).filter(Boolean);const seen=new Set();next.aliases=next.aliases.filter(value=>{const key=value.toLocaleLowerCase();if(seen.has(key)||key===next.title.toLocaleLowerCase())return false;seen.add(key);return true});for(const alias of next.aliases){const conflict=ingredientLookup(alias,new Map(),next.id);if(conflict)throw Error(`“${alias}” is already used by ${conflict.title}.`)}next.tagIds=data.getAll('tagIds').map(String);next.hidden=data.has('hidden')}
-   if(type==='car'&&next.odometer!==''&&next.odometer!==record?.odometer){const n=Number(next.odometer);if(!Number.isFinite(n)||n<0)throw Error('Enter a valid odometer reading.');next.odometerReadings=[...(record?.odometerReadings||[]),{id:crypto.randomUUID(),date:localDate(),value:n,unit:next.unit||'mi'}];}if(type==='car'&&next.ownedFrom&&next.ownedTo&&next.ownedTo<next.ownedFrom)throw Error('Owned until must be after owned from.');if(type==='reminder'&&!next.date&&!next.mileage)throw Error('Add a due date or odometer reading.');if(['maintenance','reminder'].includes(type)){next.carId=record?.carId||carId;next.done=record?.done||false}if(type==='maintenance'){next.mileageUnit=record?.mileageUnit||get(next.carId)?.unit||'mi';next.scheduledDate=record?.scheduledDate||'';next.completedDate=record?.completedDate||'';if(record?.completedAt)next.completedAt=record.completedAt}
-   if(type==='todo'){const date=parseTodoDate(next.date),order=record?.order??listType('todo').reduce((max,item)=>Math.max(max,item.order||0),-1)+1,source={sourceHubId:r.sourceHubId||'',sourceItemId:r.sourceItemId||'',sourceLabel:r.sourceLabel||''};if(!record&&data.has('recurring')){const intervalMonths=Number(val('intervalMonths'));if(!Number.isInteger(intervalMonths)||intervalMonths<1||intervalMonths>12)throw Error('Choose a frequency from 1 to 12 months.');next={id:'schedule_'+draftRecordId,type:'todoSchedule',title:next.title,startDate:date,intervalMonths,order,...source,createdAt:next.createdAt,updatedAt:next.updatedAt}}else{next.date=date;next.done=record?.done||false;next.order=order;Object.assign(next,source);if(record?.scheduleId){next.scheduleId=record.scheduleId;next.scheduledDate=record.scheduledDate}}}
-   if(['recipe','ingredient','car','maintenance'].includes(type)){for(let index=0;index<attachmentIds.length;index++){const item=attachmentIds[index],key=photoKey(item),pendingPhoto=newPhotos.get(key);if(!pendingPhoto)continue;if(!(pendingPhoto.blob instanceof Blob))throw Error('Retry or remove the failed photo before saving.');pendingPhoto.status='uploading';pendingPhoto.progress=0;pendingPhoto.error='';drawAttachments();try{const uploaded=await uploadCloudinary(pendingPhoto,type,progress=>{pendingPhoto.progress=progress;updateAttachmentStatus(pendingPhoto)});pendingPhoto.status='uploaded';pendingPhoto.progress=100;attachmentIds[index]=uploaded;releasePhoto(pendingPhoto);newPhotos.delete(key);drawAttachments()}catch(uploadError){pendingPhoto.status='error';pendingPhoto.error=uploadError.message;drawAttachments();throw Error(`${pendingPhoto.name}: ${uploadError.message}`)}}next.photos=[...attachmentIds];if(['recipe','car'].includes(type))next.coverPhotoId=next.photos.some(photo=>photoKey(photo)===record?.coverPhotoId)?record.coverPhotoId:(photoKey(next.photos[0])||'')}
-   if(['recipe','ingredient','note','car'].includes(type))next.richText=true;if(type==='note'){next.pinned=data.has('pinned');const existing=noteCategories().find(category=>category.toLocaleLowerCase()===next.category.toLocaleLowerCase());next.category=existing||next.category||'General'}const ops=[...drafts.values()].map(item=>({id:item.id,value:item}));ops.push({id:next.id,value:next,base:record&&recordTables().byId.has(record.id)?(saved?.baseRecord||record):null});await persist(ops,{waitForServer:navigator.onLine});if(['maintenance','reminder'].includes(type)){tab='cars';selected=next.carId;writeViewHistory(true)}else if(!['todo'].includes(type)){selected=next.id;writeViewHistory()}clearDraft(draftKey);dirty=false;removed=true;d.close();renderList();renderDetail();toast(next.type==='todoSchedule'?'Recurring reminder created':navigator.onLine?'Saved to Firebase':'Saved to offline queue')
-  }catch(caught){error.textContent=caught.message}finally{submitting=false;button.disabled=false}};
- d.showModal();if(type==='todo'){const input=form.elements.title,dateInput=form.elements.date,resize=()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,240)+'px';input.style.overflowY=input.scrollHeight>240?'auto':'hidden'};input.addEventListener('input',resize);dateInput.addEventListener('input',()=>{const formatted=formatTodoDateInput(dateInput.value);if(dateInput.value!==formatted)dateInput.value=formatted});resize();requestAnimationFrame(()=>input.focus())}
+function animateCategoryCards(page = categoryPageRoot()) {
+  if (reducedMotion() || !page?.animate) return;
+  const cards = categoryCards(page);
+  cards.forEach((card, index) => {
+    const animation = card.animate([{ opacity: 0.97 }, { opacity: 1 }], {
+        duration: 200,
+        delay: Math.min(index, 9) * 14,
+        easing: EASE_OUT,
+        fill: "both",
+      }),
+      clean = () => {
+        card.style.opacity = "";
+        animation.cancel();
+      };
+    animation.finished.then(clean, clean);
+  });
 }
-$('#editor').addEventListener('close',()=>{const d=$('#editor');d.oncancel=null;d.classList.remove('note-editor');setTimeout(()=>{if(!d.open)d.innerHTML=''},240)});
-document.addEventListener('click',event=>{const dialog=event.target;if(dialog?.tagName!=='DIALOG'||!dialog.open)return;const rect=dialog.getBoundingClientRect(),outside=event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom;if(!outside)return;event.preventDefault();event.stopPropagation();dialog.querySelector('#no,[data-close],#closeCloudinary,#closePhoto')?.click()},true);
-function closeDetailTray(){if(!selected||['settings','tools','todos'].includes(tab))return false;selected=null;writeViewHistory();$('#list').querySelectorAll('[data-open].selected').forEach(item=>item.classList.remove('selected'));renderDetail();restoreListScroll();return true}
-document.addEventListener('keydown',event=>{if(event.key!=='Escape'||document.querySelector('dialog[open]')||!closeDetailTray())return;event.preventDefault();event.stopPropagation()});
-$('#list').addEventListener('click',handleListOpen,true);
-bindIngredientPhotoDrops($('#list'));
+function collapseThen(element, action) {
+  if (!element?.animate || reducedMotion()) {
+    action();
+    return;
+  }
+  const height = element.offsetHeight;
+  element.style.overflow = "hidden";
+  element.style.pointerEvents = "none";
+  element
+    .animate(
+      [
+        { height: `${height}px`, opacity: 1 },
+        {
+          height: "0px",
+          opacity: 0,
+          paddingTop: "0px",
+          paddingBottom: "0px",
+          marginTop: "0px",
+          marginBottom: "0px",
+        },
+      ],
+      { duration: 200, easing: EASE_IN, fill: "forwards" },
+    )
+    .finished.then(action, action);
+}
+function categorySwipeEligible(event) {
+  return (
+    matchMedia("(max-width:680px)").matches &&
+    !selected &&
+    categoryTabs().length > 1 &&
+    event.button === 0 &&
+    event.isPrimary !== false
+  );
+}
+function clearCategoryPaging() {
+  categoryPagingToken++;
+  const list = $("#list"),
+    current = categoryPageRoot(list);
+  if (categorySwipe?.paintFrame) cancelAnimationFrame(categorySwipe.paintFrame);
+  current.getAnimations?.().forEach((animation) => animation.cancel());
+  current.style.transform = "";
+  current.style.willChange = "";
+  list.querySelector(":scope > .category-page-adjacent")?.remove();
+  list.classList.remove("category-paging");
+  categorySwipe = null;
+}
+function cancelCategoryPaging() {
+  clearCategoryPaging();
+}
+function adjacentCategoryPage(state, direction) {
+  const tabs = categoryTabs(),
+    index = tabs.findIndex(([value]) => value === state.filter),
+    next = index + direction;
+  if (next < 0 || next >= tabs.length) return null;
+  if (state.adjacent?.dataset.direction === String(direction)) return state.adjacent;
+  state.adjacent?.remove();
+  const page = document.createElement("div"),
+    result = standardListMarkup(tabs[next][0]);
+  page.className = "category-page-adjacent";
+  page.dataset.direction = String(direction);
+  page.dataset.filter = tabs[next][0];
+  page.innerHTML = result.markup;
+  page.style.transform = `translate3d(${direction * 100}%,0,0)`;
+  $("#list").append(page);
+  stageCategoryCards(page);
+  state.adjacent = page;
+  state.adjacentMarkup = result.markup;
+  return page;
+}
+function paintCategorySwipe(state) {
+  state.paintFrame = 0;
+  if (categorySwipe !== state || state.axis !== "x") return;
+  const list = $("#list"),
+    current = categoryPageRoot(list),
+    width = Math.max(1, list.clientWidth),
+    direction = state.rawDx < 0 ? 1 : -1,
+    adjacent = adjacentCategoryPage(state, direction),
+    atEdge = !adjacent;
+  const x = atEdge
+    ? Math.sign(state.rawDx) * Math.min(28, Math.abs(state.rawDx) * 0.2)
+    : Math.max(-width, Math.min(width, state.rawDx));
+  current.style.transform = `translate3d(${x}px,0,0)`;
+  if (adjacent) adjacent.style.transform = `translate3d(${x + direction * width}px,0,0)`;
+}
+function animateCategoryPage(page, from, to) {
+  if (!page) return Promise.resolve();
+  if (reducedMotion()) {
+    page.style.transform = `translate3d(${to}px,0,0)`;
+    return Promise.resolve();
+  }
+  return page
+    .animate([{ transform: `translate3d(${from}px,0,0)` }, { transform: `translate3d(${to}px,0,0)` }], {
+      duration: 300,
+      easing: "cubic-bezier(.37,0,.63,1)",
+      fill: "forwards",
+    })
+    .finished.catch(() => {});
+}
+function categoryPageX(page) {
+  const transform = getComputedStyle(page).transform;
+  return !transform || transform === "none" ? 0 : new DOMMatrix(transform).m41 || 0;
+}
+async function finishCategorySwipe(event, allowCommit = true) {
+  const state = categorySwipe;
+  if (!state || event.pointerId !== state.pointerId) return;
+  if (state.paintFrame) {
+    cancelAnimationFrame(state.paintFrame);
+    paintCategorySwipe(state);
+  }
+  const list = $("#list"),
+    current = categoryPageRoot(list);
+  if (list.hasPointerCapture?.(event.pointerId)) list.releasePointerCapture(event.pointerId);
+  if (state.axis !== "x") {
+    clearCategoryPaging();
+    return;
+  }
+  event.preventDefault();
+  suppressListClickUntil = performance.now() + 450;
+  const width = Math.max(1, list.clientWidth),
+    direction = state.rawDx < 0 ? 1 : -1,
+    adjacent = adjacentCategoryPage(state, direction),
+    elapsed = Math.max(1, event.timeStamp - state.startedAt),
+    distance = Math.abs(state.rawDx),
+    fastFlick = distance >= 28 && distance / elapsed >= 0.55,
+    commit = allowCommit && !!adjacent && (distance >= width * 0.22 || fastFlick),
+    currentX = categoryPageX(current),
+    adjacentX = adjacent ? categoryPageX(adjacent) : 0,
+    token = ++categoryPagingToken;
+  categorySwipe = null;
+  if (commit) animateCategoryCards(adjacent);
+  await Promise.all([
+    animateCategoryPage(current, currentX, commit ? -direction * width : 0),
+    animateCategoryPage(adjacent, adjacentX, commit ? 0 : direction * width),
+  ]);
+  if (token !== categoryPagingToken) return;
+  if (commit) {
+    const targetFilter = adjacent.dataset.filter,
+      targetMarkup = state.adjacentMarkup;
+    current.remove();
+    adjacent.getAnimations?.().forEach((animation) => animation.cancel());
+    adjacent.className = "category-page-current";
+    adjacent.style.transform = "";
+    delete adjacent.dataset.direction;
+    delete adjacent.dataset.filter;
+    filter = targetFilter;
+    listMarkup = `<div class="category-page-current">${targetMarkup}</div>`;
+    writeViewHistory();
+    renderTools();
+    syncSelectedListRow();
+    adjacent
+      .querySelector("#emptyAdd")
+      ?.addEventListener("click", () => (tab === "notes" ? openNoteCreator() : openEditor()));
+    requestAnimationFrame(() => centerActiveCategory());
+  }
+  clearCategoryPaging();
+}
+function bindCategoryPaging() {
+  const list = $("#list");
+  list.addEventListener("pointerdown", (event) => {
+    if (!categorySwipeEligible(event)) return;
+    clearCategoryPaging();
+    categorySwipe = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startedAt: event.timeStamp,
+      rawDx: 0,
+      axis: "",
+      filter,
+      adjacent: null,
+      paintFrame: 0,
+    };
+  });
+  list.addEventListener(
+    "pointermove",
+    (event) => {
+      const state = categorySwipe;
+      if (!state || event.pointerId !== state.pointerId || state.axis === "y") return;
+      const dx = event.clientX - state.startX,
+        dy = event.clientY - state.startY,
+        absX = Math.abs(dx),
+        absY = Math.abs(dy);
+      state.rawDx = dx;
+      if (!state.axis) {
+        if (absX < 8 && absY < 8) return;
+        if (absY > absX * 1.15) {
+          state.axis = "y";
+          return;
+        }
+        if (absX <= absY * 1.15 && Math.max(absX, absY) < 18) return;
+        state.axis = "x";
+        list.classList.add("category-paging");
+        categoryPageRoot(list).style.willChange = "transform";
+        try {
+          list.setPointerCapture(event.pointerId);
+        } catch {}
+        (function armWatchdog() {
+          state.watchdog = setTimeout(() => {
+            if (categorySwipe !== state) return;
+            if (list.hasPointerCapture?.(state.pointerId)) armWatchdog();
+            else cancelCategoryPaging();
+          }, 4000);
+        })();
+      }
+      if (state.axis !== "x") return;
+      event.preventDefault();
+      suppressListClickUntil = performance.now() + 450;
+      if (!state.paintFrame) state.paintFrame = requestAnimationFrame(() => paintCategorySwipe(state));
+    },
+    { passive: false },
+  );
+  list.addEventListener("pointerup", (event) => finishCategorySwipe(event, true));
+  list.addEventListener("pointercancel", (event) => finishCategorySwipe(event, false));
+}
+function photoMarkup(items = [], coverPhotoId = "") {
+  const ordered = items.map((item, index) => ({ item, index }));
+  if (coverPhotoId)
+    ordered.sort(
+      (a, b) => Number(photoKey(b.item) === coverPhotoId) - Number(photoKey(a.item) === coverPhotoId),
+    );
+  return ordered.length
+    ? `<div class="photos">${ordered
+        .map(({ item, index }, position) => {
+          const url = photoSource(item, "detail");
+          return url
+            ? `<button class="photo-open" data-photo-index="${index}" style="padding:0;background:none" aria-label="View photo"><img src="${e(url)}" alt="Journal photo" loading="${position ? "lazy" : "eager"}" decoding="async"></button>`
+            : '<p class="small">Photo is not available offline yet.</p>';
+        })
+        .join("")}</div>`
+    : "";
+}
+function reading(label, text, formatted = false) {
+  return text
+    ? `<h3>${label}</h3><div class="reading ${formatted ? "rich-reading" : ""}">${formatted ? linkifyRichHTML(text) : linkify(text)}</div>`
+    : "";
+}
+const recipeScales = new Map();
+function recipeIngredientsMarkup(recipe) {
+  const rows = recipe.recipeIngredients || [];
+  if (!rows.length) return "";
+  const base = Number(recipe.servings) || 0,
+    scale = recipeScales.get(recipe.id) || 1;
+  return `<div class="recipe-scale-head"><h3>Ingredients</h3><div class="recipe-scale-controls"><button class="ghost" data-scale="0.5">½×</button><button class="ghost" data-scale="1">1×</button><button class="ghost" data-scale="2">2×</button><label>${base ? "Servings" : "Multiplier"} <input id="recipeScale" type="number" min="0.1" max="1000" step="any" value="${e(base ? base * scale : scale)}"></label></div></div><p class="small recipe-scale-hint">Amounts are scaled for viewing only. Unstructured ingredients and instructions stay unchanged.</p><div class="recipe-ingredients-reading">${rows.map((item) => `<div class="recipe-ingredient-reading"><span class="ingredient-amount" data-original-amount="${e(item.amount || "")}">${e(scaleIngredientAmount(item.amount, scale))}</span><button type="button" class="ingredient-link" data-ingredient-link="${e(item.ingredientId)}">${e(ingredientName(item.ingredientId))}</button><span class="ingredient-notes">${e(item.notes || "")}</span></div>`).join("")}</div>`;
+}
+function ingredientDetailMarkup(item) {
+  const tags = ingredientTagNames(item),
+    linked = recipesUsing(item.id),
+    aliases = (item.aliases || []).filter(Boolean);
+  return `<p class="sub ingredient-tags">${tags.length ? tags.map((tag) => `<span>${e(tag)}</span>`).join("") : "Untagged"}${item.hidden ? "<span>Hidden from Ingredients</span>" : ""}</p>${reading("Cooking notes", item.body, item.richText)}${reading("Substitutes", item.substitutes)}${aliases.length ? `<h3>Also known as</h3><p>${e(aliases.join(" · "))}</p>` : ""}<h3>Recipes</h3>${
+    linked.length
+      ? `<div class="ingredient-recipes">${linked
+          .map((recipe) => {
+            const cover = photoSource(recipeCover(recipe), "tiny");
+            return `<button type="button" data-recipe-link="${e(recipe.id)}" aria-label="Open ${e(recipe.title)}">${cover ? `<img src="${e(cover)}" alt="" loading="lazy" decoding="async">` : `<span class="ingredient-recipe-placeholder">${icon("recipes")}</span>`}<strong>${e(recipe.title)}</strong></button>`;
+          })
+          .join("")}</div>`
+      : '<p class="small">No recipes use this ingredient yet.</p>'
+  }`;
+}
+function handleDetailFoodNav(event) {
+  const ingredient = event.target.closest("[data-ingredient-link]"),
+    recipe = event.target.closest("[data-recipe-link]");
+  if (!ingredient && !recipe) return;
+  event.preventDefault();
+  event.stopPropagation();
+  foodView = ingredient ? "ingredients" : "recipes";
+  selected = (ingredient || recipe).dataset[ingredient ? "ingredientLink" : "recipeLink"];
+  query = "";
+  writeViewHistory();
+  render();
+}
+function handleDetailPhoto(event) {
+  const button = event.target.closest("[data-photo-index]");
+  if (!button) return;
+  event.preventDefault();
+  event.stopPropagation();
+  showPhoto(selected, Number(button.dataset.photoIndex), null, button.querySelector("img"));
+}
+function sizeDetailTray() {
+  const detail = $("#detail");
+  if (!detail || detail.hidden || !matchMedia("(min-width:681px)").matches) {
+    detail?.style.removeProperty("--detail-max-height");
+    return;
+  }
+  const viewportHeight = window.visualViewport?.height || window.innerHeight,
+    top = Math.max(120, detail.getBoundingClientRect().top),
+    available = Math.max(120, Math.floor(viewportHeight - top - 24));
+  detail.style.setProperty("--detail-max-height", `${available}px`);
+}
+function bindRecipeScaling(recipe) {
+  const input = $("#recipeScale");
+  if (!input) return;
+  const base = Number(recipe.servings) || 0,
+    update = (factor) => {
+      if (!Number.isFinite(factor) || factor <= 0 || factor > 1000) return;
+      recipeScales.set(recipe.id, factor);
+      input.value = base ? Math.round(base * factor * 1000) / 1000 : factor;
+      $$("#detail [data-original-amount]").forEach(
+        (el) => (el.textContent = scaleIngredientAmount(el.dataset.originalAmount, factor)),
+      );
+      $$("#detail [data-scale]").forEach((b) =>
+        b.classList.toggle("active", Number(b.dataset.scale) === factor),
+      );
+    };
+  $$("#detail [data-scale]").forEach((b) => (b.onclick = () => update(Number(b.dataset.scale))));
+  input.onchange = () => update(Number(input.value) / (base || 1));
+  update(recipeScales.get(recipe.id) || 1);
+}
+function inlineTitle(record) {
+  const head = $("#detail .detail-head"),
+    h = head?.querySelector("h2");
+  if (!h || head.querySelector("form")) return;
+  const form = document.createElement("form");
+  form.className = "inline-edit-form";
+  form.innerHTML =
+    '<input name="title" maxlength="300" required value="' +
+    e(record.title) +
+    '"><button class="primary">Save</button><button type="button" class="ghost">Cancel</button><p class="form-error"></p>';
+  h.hidden = true;
+  head.prepend(form);
+  form.elements.title.focus();
+  form.querySelector(".ghost").onclick = () => {
+    form.remove();
+    h.hidden = false;
+  };
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const title = form.elements.title.value.trim();
+    if (!title) return;
+    const button = form.querySelector(".primary");
+    button.disabled = true;
+    try {
+      await save({ ...record, title }, { base: record, waitForServer: false });
+      form.remove();
+      renderDetail();
+      renderList();
+      toast("Title updated", async () => {
+        const current = get(record.id);
+        if (!current || current.title !== title) throw Error("Title changed since editing.");
+        await save({ ...current, title: record.title }, { base: current });
+        renderDetail();
+      });
+    } catch (err) {
+      form.querySelector(".form-error").textContent = err.message;
+      button.disabled = false;
+    }
+  };
+}
+function renderDetail() {
+  const detail = $("#detail"),
+    workspace = $("#workspace");
+  const previous = get(selected);
+  if (isNoteHub(previous) && !detail.hidden) hubState(previous).scrollTop = detail.scrollTop;
+  const r = !["settings", "tools", "todos"].includes(tab) ? get(selected) : null;
+  const hasDetail = !!r && !r.deleted;
+  workspace.classList.toggle("show-detail", hasDetail);
+  $("#app").classList.toggle("detail-open", hasDetail);
+  workspace.classList.toggle("browsing", !hasDetail);
+  $("main").classList.toggle("recipe-detail", hasDetail && r.type === "recipe");
+  $("main").classList.toggle("note-hub-open", hasDetail && isNoteHub(r));
+  detail.classList.toggle("car-detail", hasDetail && r.type === "car");
+  detail.classList.toggle("ingredient-detail", hasDetail && r.type === "ingredient");
+  detail.classList.toggle("note-hub-detail", hasDetail && isNoteHub(r));
+  detail.classList.remove("blank");
+  detail.hidden = !hasDetail;
+  if (!hasDetail) {
+    detail.replaceChildren();
+    return;
+  }
+  const sourceRow = $("#list").querySelector(`[data-open="${CSS.escape(r.id)}"]`);
+  detail.style.setProperty(
+    "--detail-accent",
+    sourceRow?.style.getPropertyValue("--band-top") ||
+      sourceRow?.style.getPropertyValue("--band") ||
+      "var(--tab)",
+  );
+  let body = "";
+  if (r.type === "recipe") {
+    body = `<p class="sub">${e(recipeCategory(r))} · ${e(dateLabel(r.date))}</p>${photoMarkup(r.photos, r.coverPhotoId)}${recipeIngredientsMarkup(r)}${reading(r.recipeIngredients?.length ? "Legacy ingredients" : "Ingredients", r.ingredients, r.richText)}${reading("Method", r.method, r.richText)}${reading("Notes", r.body, r.richText)}`;
+  } else if (r.type === "ingredient") {
+    body = ingredientDetailMarkup(r);
+  } else if (r.type === "note") {
+    body = isNoteHub(r)
+      ? renderNoteHub(r)
+      : `<p class="sub">${e(noteCategory(r))}</p><div class="reading ${r.richText ? "rich-reading" : ""}">${r.richText ? linkifyRichHTML(r.body) : linkify(r.body)}</div>`;
+  } else if (r.type === "car") {
+    const logs = listType("maintenance")
+        .filter((l) => l.carId === r.id)
+        .sort(byDate),
+      reminders = listType("reminder")
+        .filter((l) => l.carId === r.id && !l.done)
+        .sort((a, b) => String(a.date || "9999").localeCompare(String(b.date || "9999")));
+    body = `<p class="sub">${e([r.year, r.make, r.model].filter(Boolean).join(" "))}${r.owner ? " · " + e(r.owner) : ""}</p><p class="small car-ownership">${e(carOwnership(r))}</p>${carGallery(r)}${reading("Details", r.body, r.richText)}${odometerMarkup(r, logs)}${r.vin ? `<p>VIN · ${e(r.vin)}</p>` : ""}<h3>Upcoming maintenance</h3>${reminders.length ? reminders.map((l) => `<div class="reminder"><button data-child="${e(l.id)}"><b>${e(l.title)}</b><small>${e(dateLabel(l.date) || "No date")}${l.mileage ? " · " + Number(l.mileage).toLocaleString() + " " + e(r.unit || "mi") : ""}${l.date && l.date < localDate() ? " · Overdue" : ""}</small></button><button class="reminder-done" data-reminder-done="${e(l.id)}" aria-label="Mark ${e(l.title)} done">${icon("check")}<span>Mark done</span></button></div>`).join("") : '<p class="small">No upcoming maintenance.</p>'}<button class="secondary" id="addReminder">Add reminder</button><h3>Maintenance history</h3>${logs.length ? logs.map((l) => `<div class="reminder"><button data-child="${e(l.id)}"><b>${e(l.title)}</b><small>${e(maintenanceHistoryLabel(l))}${l.mileage ? " · " + Number(l.mileage).toLocaleString() + " " + e(r.unit || "mi") : ""}${l.cost ? " · $" + Number(l.cost).toFixed(2) : ""}</small></button></div>`).join("") : '<p class="small">No maintenance logged yet.</p>'}<button class="secondary" id="addMaintenance">Log maintenance</button>`;
+  }
+  const hero = r.type === "car" ? carHero(r) : r.type === "ingredient" ? ingredientHero(r) : "";
+  const detailHeadAction =
+    noteKind(r) === "photography"
+      ? '<button class="primary hub-head-action" data-hub-action="add-photo-guide">Add Guide</button>'
+      : r.type === "recipe"
+        ? `<button class="icon-button" id="shareRecipe" aria-label="Share recipe">${icon("share")}</button>`
+        : "";
+  const hub = isNoteHub(r),
+    detailActions = hub
+      ? ""
+      : `<div class="detail-actions"><button class="secondary" id="editEntry">Edit</button>${r.type === "ingredient" ? '<button class="ghost" id="mergeIngredient">Merge</button>' : ""}${r.type === "note" ? `<button class="ghost" id="pinNote">${r.pinned ? "Unpin" : "Pin note"}</button>` : ""}<button class="danger" id="deleteEntry">Delete</button></div>`;
+  $("#detail").innerHTML =
+    `${hero}<div class="${r.type === "car" ? "car-content" : r.type === "ingredient" ? "ingredient-content" : "entry-content"}"><button class="text-button mobile-back" id="back">‹ Back</button><div class="detail-head"><h2>${e(title(r))}</h2>${!hub && r.type !== "ingredient" ? '<button class="ghost inline-title-button" id="inlineTitle" title="Edit title">Edit name</button>' : ""}${detailHeadAction}</div>${body}${detailActions}</div>`;
+  $("#inlineTitle")?.addEventListener("click", () => inlineTitle(r));
+  settleCachedPhotos($("#detail"));
+  if (r.type === "recipe") bindRecipeScaling(r);
+  $("#addOdometer")?.addEventListener("click", () => editOdometer(r));
+  $$("[data-odo-edit]").forEach((b) => (b.onclick = () => editOdometer(r, b.dataset.odoEdit)));
+  $("#addCarPhotos")?.addEventListener("click", () => {
+    openEditor(r);
+    $("#photoInput")?.click();
+  });
+  $("#back").onclick = appBack;
+  $("#editEntry")?.addEventListener("click", () => openEditor(r));
+  $("#shareRecipe")?.addEventListener("click", () => shareRecipeCard(r));
+  $("#deleteEntry")?.addEventListener("click", () => removeRecord(r));
+  $("#mergeIngredient")?.addEventListener("click", () => mergeIngredient(r));
+  $("#pinNote")?.addEventListener("click", () => save({ ...r, pinned: !r.pinned }));
+  $("#addReminder")?.addEventListener("click", () => openEditor(null, "reminder", r.id));
+  $("#addMaintenance")?.addEventListener("click", () => openEditor(null, "maintenance", r.id));
+  $$("[data-child]").forEach((b) => (b.onclick = () => openEditor(get(b.dataset.child))));
+  $$("[data-reminder-done]").forEach(
+    (b) =>
+      (b.onclick = () =>
+        collapseThen(b.closest(".reminder"), () => completeCarReminder(get(b.dataset.reminderDone), r.id))),
+  );
+  if (hub) {
+    bindNoteHubActions(r);
+    requestAnimationFrame(() => {
+      detail.scrollTop = hubState(r).scrollTop;
+    });
+  }
+  requestAnimationFrame(sizeDetailTray);
+}
+async function ask(title, message, action = "Continue", danger = false, cancelLabel = "Cancel") {
+  const d = $("#confirm");
+  d.innerHTML = `<div class="modal-head"><h2>${e(title)}</h2></div><div class="form-body"><p>${e(message)}</p></div><div class="form-actions"><button id="no" class="ghost">${e(cancelLabel)}</button><button id="yes" class="${danger ? "danger" : "primary"}">${e(action)}</button></div>`;
+  d.showModal();
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      d.close();
+      resolve(v);
+    };
+    $("#no").onclick = () => finish(false);
+    $("#yes").onclick = () => finish(true);
+    d.oncancel = (ev) => {
+      ev.preventDefault();
+      finish(false);
+    };
+  });
+}
+async function removeRecord(r) {
+  if (r.type === "ingredient" && recipesUsing(r.id).length) {
+    toast("This ingredient is used by recipes. Hide or merge it instead.");
+    return;
+  }
+  const hub = isNoteHub(r),
+    name = hub
+      ? `“${r.title}”`
+      : r.type === "car"
+        ? "this car"
+        : r.type === "note"
+          ? "this note"
+          : r.type === "ingredient"
+            ? "this ingredient"
+            : "this entry",
+    message = hub
+      ? "This permanently removes every section inside this rich reference. You can recreate an empty one later."
+      : r.type === "car"
+        ? "This also removes its maintenance logs and reminders."
+        : "You can undo this immediately after deleting.";
+  if (!(await ask(`Delete ${name}?`, message, "Delete", true))) return;
+  let related = records.filter((x) => x.id === r.id || (r.type === "car" && x.carId === r.id));
+  if (hub) {
+    const linked = records.filter((item) => item.sourceHubId === r.id && !item.deleted);
+    if (
+      linked.length &&
+      (await ask(
+        "Delete linked To-Dos too?",
+        `${linked.length} linked To-Do${linked.length === 1 ? "" : "s"} can be deleted with this reference, or kept as ordinary To-Dos.`,
+        "Delete linked To-Dos",
+        true,
+        "Keep To-Dos",
+      ))
+    )
+      related = related.concat(linked);
+  }
+  await persist(related.map((x) => ({ id: x.id, value: { ...x, deleted: true } })));
+  selected = null;
+  hubViewState.delete(r.id);
+  writeViewHistory(true);
+  renderList();
+  renderDetail();
+  toast("Deleted", () =>
+    persist(
+      related.map((x) => {
+        const current = get(x.id);
+        if (!current?.deleted || current.title !== x.title)
+          throw Error("An entry has changed since deletion.");
+        return { id: x.id, value: { ...x, updatedAt: new Date().toISOString() }, base: current };
+      }),
+    ),
+  );
+}
+const draftStoragePrefix = "red-ridge-editor-draft-v1:";
+function draftStore() {
+  return trusted ? localStorage : sessionStorage;
+}
+function readDraft(key) {
+  try {
+    return JSON.parse(draftStore().getItem(draftStoragePrefix + key) || "null");
+  } catch {
+    return null;
+  }
+}
+function clearDraft(key) {
+  try {
+    draftStore().removeItem(draftStoragePrefix + key);
+  } catch {}
+}
+function clearAllDrafts() {
+  for (const storage of [localStorage, sessionStorage])
+    try {
+      for (const key of Object.keys(storage)) if (key.startsWith(draftStoragePrefix)) storage.removeItem(key);
+    } catch {}
+}
+function captureDraft(form, extra = {}) {
+  const values = {};
+  for (const el of form.elements) {
+    if (!el.name || ["file", "submit", "button"].includes(el.type) || el.name.startsWith("ingredient"))
+      continue;
+    if (el.type === "checkbox") {
+      values[el.name] ||= [];
+      if (el.checked) values[el.name].push(el.value);
+    } else values[el.name] = el.value;
+  }
+  for (const editor of form.querySelectorAll(".rich-editor"))
+    values[editor.dataset.name] = sanitizeRichHTML(editor.innerHTML);
+  const rows = [...form.querySelectorAll(".recipe-ingredient-row")].map((row) => ({
+    id: row.dataset.rowId,
+    name: row.querySelector("[name=ingredientName]").value,
+    ingredientId: row.querySelector("[name=ingredientName]").dataset.ingredientId,
+    amount: row.querySelector("[name=ingredientAmount]").value,
+    notes: row.querySelector("[name=ingredientNotes]").value,
+  }));
+  return { values, rows, ...extra };
+}
+function restoreDraft(form, saved) {
+  if (!saved?.values) return;
+  for (const el of form.elements) {
+    if (!el.name || !(el.name in saved.values) || el.type === "file") continue;
+    const value = saved.values[el.name];
+    if (el.type === "checkbox") el.checked = Array.isArray(value) && value.includes(el.value);
+    else if (typeof value === "string") el.value = value;
+  }
+  for (const editor of form.querySelectorAll(".rich-editor"))
+    if (typeof saved.values[editor.dataset.name] === "string")
+      editor.innerHTML = sanitizeRichHTML(saved.values[editor.dataset.name]);
+  const banner = document.createElement("p");
+  banner.className = "draft-restored small";
+  banner.textContent = "Recovered unfinished draft · review before saving. Reattach any new photo files.";
+  form.querySelector(".modal-head")?.after(banner);
+}
+function storeDraft(key, form, extra) {
+  try {
+    draftStore().setItem(draftStoragePrefix + key, JSON.stringify(captureDraft(form, extra)));
+  } catch {
+    toast("Could not save the editing draft on this device.");
+  }
+}
+function manageIngredientTags() {
+  const existing = ingredientTags(),
+    d = $("#editor");
+  const row = (tag) =>
+    `<div class="tag-manager-row" data-tag-id="${e(tag?.id || "")}"><input aria-label="Tag name" value="${e(tag?.title || "")}" maxlength="100" placeholder="Tag name" required><button type="button" class="danger remove-tag" aria-label="Remove tag">×</button></div>`;
+  d.innerHTML = `<form><div class="modal-head"><h2>Ingredient tags</h2><button class="text-button" type="button" data-close aria-label="Close">×</button></div><div class="form-body"><p class="small">Tags group related ingredients, such as Alliums or Proteins. Renaming a tag updates every ingredient that uses it.</p><div id="tagRows">${existing.map(row).join("")}</div><button type="button" class="secondary" id="addTag">Add tag</button><p class="form-error" role="alert"></p></div><div class="form-actions"><button type="button" class="ghost" data-close>Cancel</button><button class="primary">Save</button></div></form>`;
+  const form = d.querySelector("form"),
+    rows = $("#tagRows"),
+    bind = (element) => (element.querySelector(".remove-tag").onclick = () => element.remove());
+  rows.querySelectorAll(".tag-manager-row").forEach(bind);
+  $("#addTag").onclick = () => {
+    rows.insertAdjacentHTML("beforeend", row());
+    bind(rows.lastElementChild);
+    rows.lastElementChild.querySelector("input").focus();
+  };
+  d.querySelectorAll("[data-close]").forEach((button) => (button.onclick = () => d.close()));
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const error = form.querySelector(".form-error");
+    try {
+      const values = [...rows.children].map((element) => ({
+        id: element.dataset.tagId,
+        title: element.querySelector("input").value.trim(),
+      }));
+      if (values.some((item) => !item.title)) throw Error("Every tag needs a name.");
+      const lowered = values.map((item) => item.title.toLocaleLowerCase());
+      if (new Set(lowered).size !== lowered.length) throw Error("Tag names must be unique.");
+      const stamp = new Date().toISOString(),
+        keptIds = new Set(),
+        ops = [];
+      for (const value of values) {
+        const old = existing.find((tag) => tag.id === value.id);
+        const id = old?.id || crypto.randomUUID();
+        keptIds.add(id);
+        ops.push({
+          id,
+          value: {
+            id,
+            type: "ingredientTag",
+            title: value.title,
+            createdAt: old?.createdAt || stamp,
+            updatedAt: stamp,
+          },
+        });
+      }
+      const removed = existing.filter((tag) => !keptIds.has(tag.id));
+      ops.push(...removed.map((tag) => ({ id: tag.id, value: { ...tag, deleted: true, updatedAt: stamp } })));
+      for (const ingredient of ingredients()) {
+        const tagIds = (ingredient.tagIds || []).filter((id) => !removed.some((tag) => tag.id === id));
+        if (tagIds.length !== (ingredient.tagIds || []).length)
+          ops.push({ id: ingredient.id, value: { ...ingredient, tagIds, updatedAt: stamp } });
+      }
+      await persist(ops);
+      d.close();
+      render();
+      toast("Ingredient tags updated");
+    } catch (caught) {
+      error.textContent = caught.message;
+    }
+  };
+  d.showModal();
+}
+function ingredientRichBody(item) {
+  if (!item.body) return "";
+  return item.richText ? sanitizeRichHTML(item.body) : `<p>${e(item.body).replace(/\r?\n/g, "<br>")}</p>`;
+}
+async function mergeIngredient(source) {
+  const choices = ingredients().filter((item) => item.id !== source.id);
+  if (!choices.length) {
+    toast("Add another ingredient before merging.");
+    return;
+  }
+  const d = $("#editor");
+  d.innerHTML = `<form><div class="modal-head"><h2>Merge ${e(source.title)}</h2><button type="button" class="text-button" data-close aria-label="Close">×</button></div><div class="form-body">${select(
+    "target",
+    "Keep this ingredient",
+    choices.map((item) => [item.id, item.title]),
+    choices[0].id,
+  )}<p class="small">All recipe links, tags, and aliases will move to the ingredient you keep. The original ingredient will be removed.</p><p class="form-error"></p></div><div class="form-actions"><button type="button" class="ghost" data-close>Cancel</button><button class="primary">Continue</button></div></form>`;
+  d.querySelectorAll("[data-close]").forEach((button) => (button.onclick = () => d.close()));
+  d.querySelector("form").onsubmit = async (event) => {
+    event.preventDefault();
+    const target = get(new FormData(event.target).get("target"));
+    if (!target) return;
+    d.close();
+    if (
+      !(await ask(
+        "Merge ingredients?",
+        `Replace ${source.title} with ${target.title} in every recipe?`,
+        "Merge",
+      ))
+    )
+      return;
+    const stamp = new Date().toISOString(),
+      aliases = [...(target.aliases || []), source.title, ...(source.aliases || [])].filter(
+        (name, index, array) =>
+          name.toLocaleLowerCase() !== target.title.toLocaleLowerCase() &&
+          array.findIndex((other) => other.toLocaleLowerCase() === name.toLocaleLowerCase()) === index,
+      ),
+      tags = [...new Set([...(target.tagIds || []), ...(source.tagIds || [])])],
+      body =
+        target.richText || source.richText
+          ? [ingredientRichBody(target), ingredientRichBody(source)].filter(Boolean).join("<p></p>")
+          : [target.body, source.body].filter(Boolean).join("\n\n"),
+      substitutes = [target.substitutes, source.substitutes].filter(Boolean).join("\n"),
+      merged = {
+        ...target,
+        aliases,
+        tagIds: tags,
+        body,
+        substitutes,
+        photos: target.photos?.length ? target.photos : source.photos || [],
+        richText: !!(target.richText || source.richText),
+        updatedAt: stamp,
+      };
+    const ops = [
+      { id: merged.id, value: merged },
+      { id: source.id, value: { ...source, deleted: true, updatedAt: stamp } },
+    ];
+    for (const recipe of recipesUsing(source.id))
+      ops.push({
+        id: recipe.id,
+        value: {
+          ...recipe,
+          recipeIngredients: recipe.recipeIngredients.map((row) =>
+            row.ingredientId === source.id ? { ...row, ingredientId: target.id } : row,
+          ),
+          updatedAt: stamp,
+        },
+      });
+    await persist(ops);
+    selected = target.id;
+    foodView = "ingredients";
+    writeViewHistory();
+    render();
+    toast(`Merged into ${target.title}`);
+  };
+  d.showModal();
+}
+function field(name, label, value = "", type = "text", required = false) {
+  return `<label>${label}<input name="${name}" type="${type}" value="${e(value)}" ${required ? "required" : ""} ${type === "number" ? 'min="0" step="any"' : ""} ${name === "title" ? 'maxlength="500"' : type === "text" ? 'maxlength="1000"' : ""}></label>`;
+}
+function noteCategoryField(value = "General") {
+  const categories = noteCategories();
+  return `<label>Category<input name="category" type="text" value="${e(value)}" list="note-category-options" maxlength="100" autocomplete="off"><datalist id="note-category-options">${categories.map((category) => `<option value="${e(category)}"></option>`).join("")}</datalist><span class="small">Choose an existing category or type a new one.</span></label>`;
+}
+function area(name, label, value = "", max = 20000) {
+  return `<label>${label}<textarea name="${name}" maxlength="${max}">${e(value)}</textarea></label>`;
+}
+function richArea(name, label, value = "", formatted = false, max = 20000) {
+  const html = formatted ? sanitizeRichHTML(value) : e(value).replace(/\r?\n/g, "<br>");
+  return `<div class="rich-field"><label for="rich-${name}">${label}</label><div id="rich-${name}" class="rich-editor" contenteditable="true" role="textbox" aria-label="${e(label)}" aria-multiline="true" data-name="${name}" data-max="${max}">${html}</div><textarea name="${name}" hidden>${e(sanitizeRichHTML(html))}</textarea></div>`;
+}
+function select(name, label, options, value) {
+  return `<label>${label}<select name="${name}">${options.map(([v, l]) => `<option value="${v}" ${v === value ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+}
+function photoKey(photo) {
+  return typeof photo === "string" ? photo : photo?.id;
+}
+const CLOUDINARY_DELIVERY = {
+  thumb: "f_auto,q_auto:eco,c_fill,g_auto,w_640,h_480",
+  tiny: "f_auto,q_auto:eco,c_fill,g_auto,w_240,h_180",
+  detail: "f_auto,q_auto,c_limit,w_1400,h_1400",
+  lightbox: "f_auto,q_auto:good,c_limit,w_2400,h_2400",
+};
+function photoSource(photo, variant = "original") {
+  const url = typeof photo === "string" ? photos.get(photo)?.data || "" : photo?.url || "";
+  const transform = CLOUDINARY_DELIVERY[variant],
+    marker = "/image/upload/";
+  return transform && url.startsWith("https://res.cloudinary.com/") && url.includes(marker)
+    ? url.replace(marker, `${marker}${transform}/`)
+    : url;
+}
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const canvasJPEG = (canvas) =>
+  new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(Error("Could not resize this photo."))),
+      "image/jpeg",
+      0.9,
+    ),
+  );
+function uploadRequest(url, form, onProgress) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", url);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onerror = () => reject(Error("Cloudinary could not upload this photo."));
+    request.onload = () => {
+      let result = {};
+      try {
+        result = JSON.parse(request.responseText || "{}");
+      } catch {}
+      if (request.status < 200 || request.status >= 300) {
+        reject(Error(result?.error?.message || "Cloudinary could not upload this photo."));
+        return;
+      }
+      resolve(result);
+    };
+    request.send(form);
+  });
+}
+async function uploadCloudinary(photo, type, onProgress) {
+  if (!navigator.onLine)
+    throw Error(
+      "Connect to the internet to upload photos to Cloudinary. You can save the entry without photos while offline.",
+    );
+  const blob = photo.blob,
+    remote = type === "recipe" && photo.remoteUrl ? validatePhotoUrl(photo.remoteUrl) : "";
+  if (!remote && (!(blob instanceof Blob) || blob.size > MAX_IMAGE_BYTES))
+    throw Error("This photo is still larger than 8 MB.");
+  let authorization = {};
+  try {
+    const response = await fetch(UPLOAD_SIGNER, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${await cloud.token()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ type }),
+    });
+    try {
+      authorization = await response.json();
+    } catch {}
+    if (!response.ok) throw Error(authorization?.error || "Photo upload authorization failed.");
+  } catch (error) {
+    throw Error(error.message || "Photo upload authorization failed.");
+  }
+  const { cloudName, apiKey, signature, parameters } = authorization,
+    expectedFolder = {
+      recipe: "Red Ridge/Recipes",
+      ingredient: "Red Ridge/Ingredients",
+      note: "Red Ridge/Notes",
+      car: "Red Ridge/Cars",
+      maintenance: "Red Ridge/Cars/Maintenance",
+    }[type],
+    keys = parameters && Object.keys(parameters).sort();
+  if (
+    !/^[A-Za-z0-9_-]+$/.test(cloudName || "") ||
+    !/^[A-Za-z0-9_-]+$/.test(apiKey || "") ||
+    !/^[a-f0-9]{40}$/.test(signature || "") ||
+    JSON.stringify(keys) !==
+      JSON.stringify(["asset_folder", "overwrite", "public_id", "timestamp", "upload_preset"]) ||
+    parameters.asset_folder !== expectedFolder ||
+    parameters.overwrite !== "false" ||
+    !/^rr_[a-f0-9]{32}$/.test(parameters.public_id || "") ||
+    !/^[0-9]{10}$/.test(parameters.timestamp || "") ||
+    Math.abs(Date.now() / 1000 - Number(parameters.timestamp)) > 300 ||
+    !/^[A-Za-z0-9_-]+$/.test(parameters.upload_preset || "")
+  )
+    throw Error("The upload service returned an invalid authorization.");
+  const form = new FormData();
+  if (remote) form.append("file", remote);
+  else form.append("file", blob, photo.name || "red-ridge-photo.jpg");
+  form.append("api_key", apiKey);
+  form.append("signature", signature);
+  for (const [key, value] of Object.entries(parameters)) form.append(key, value);
+  const result = await uploadRequest(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
+    form,
+    onProgress,
+  );
+  if (
+    typeof result.secure_url !== "string" ||
+    !result.secure_url.startsWith(`https://res.cloudinary.com/${cloudName}/image/upload/`) ||
+    typeof result.public_id !== "string" ||
+    result.public_id !== parameters.public_id
+  )
+    throw Error("Cloudinary returned an unexpected photo address.");
+  return {
+    id: photo.id,
+    url: result.secure_url,
+    publicId: result.public_id,
+    width: Number(result.width) || null,
+    height: Number(result.height) || null,
+    bytes: Number(result.bytes) || null,
+  };
+}
+async function compress(file, id = crypto.randomUUID()) {
+  if (file.size > 80 * 1024 * 1024) throw Error("Choose photos smaller than 80 MB.");
+  if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) throw Error("Use JPEG, PNG, WebP, or AVIF photos.");
+  if (file.size <= MAX_IMAGE_BYTES)
+    return {
+      id,
+      blob: file,
+      previewUrl: URL.createObjectURL(file),
+      name: file.name || "red-ridge-photo",
+      bytes: file.size,
+      status: "ready",
+      progress: 0,
+    };
+  const bitmap = await createImageBitmap(file);
+  let scale = Math.min(1, Math.sqrt((MAX_IMAGE_BYTES * 0.9) / file.size)),
+    w = Math.max(1, Math.floor(bitmap.width * scale)),
+    h = Math.max(1, Math.floor(bitmap.height * scale)),
+    blob;
+  const canvas = document.createElement("canvas");
+  for (let attempt = 0; attempt < 12; attempt++) {
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    blob = await canvasJPEG(canvas);
+    if (blob.size <= MAX_IMAGE_BYTES) break;
+    const step = Math.min(0.9, Math.sqrt((MAX_IMAGE_BYTES * 0.9) / blob.size));
+    w = Math.max(1, Math.floor(w * step));
+    h = Math.max(1, Math.floor(h * step));
+  }
+  bitmap.close();
+  if (!blob || blob.size > MAX_IMAGE_BYTES) throw Error("This photo could not be reduced below 8 MB.");
+  return {
+    id,
+    blob,
+    previewUrl: URL.createObjectURL(blob),
+    name: "red-ridge-photo.jpg",
+    bytes: blob.size,
+    status: "ready",
+    progress: 0,
+  };
+}
+const activeIngredientPhotoUploads = new Set();
+function ingredientPhotoDropTarget(event) {
+  return event.target.closest?.("[data-ingredient-photo-drop]");
+}
+function setIngredientPhotoDropState(id, state, label) {
+  document.querySelectorAll(`[data-ingredient-photo-drop="${CSS.escape(id)}"]`).forEach((target) => {
+    target.classList.toggle("drag-over", state === "drag");
+    target.classList.toggle("uploading", state === "upload");
+    target.textContent = label || "Drop photo here";
+  });
+}
+async function saveDroppedIngredientPhoto(id, file) {
+  if (activeIngredientPhotoUploads.has(id)) return;
+  const original = get(id);
+  if (!original || original.type !== "ingredient" || original.deleted) return;
+  if (original.photos?.length) {
+    toast("This ingredient already has a photo. Use Edit to replace it.");
+    return;
+  }
+  activeIngredientPhotoUploads.add(id);
+  let prepared;
+  try {
+    setIngredientPhotoDropState(id, "upload", "Preparing…");
+    prepared = await compress(file);
+    setIngredientPhotoDropState(id, "upload", "Uploading 0%");
+    const uploaded = await uploadCloudinary(prepared, "ingredient", (progress) =>
+        setIngredientPhotoDropState(id, "upload", `Uploading ${progress}%`),
+      ),
+      latest = get(id);
+    if (!latest || latest.deleted) throw Error("This ingredient no longer exists.");
+    if (latest.photos?.length) throw Error("This ingredient already received a photo.");
+    await save({ ...latest, photos: [uploaded] }, { waitForServer: navigator.onLine });
+    renderList();
+    renderDetail();
+    toast("Ingredient photo added");
+  } catch (error) {
+    setIngredientPhotoDropState(id, "", null);
+    toast(error.message || "The photo could not be added.");
+  } finally {
+    if (prepared?.previewUrl) URL.revokeObjectURL(prepared.previewUrl);
+    activeIngredientPhotoUploads.delete(id);
+  }
+}
+function bindIngredientPhotoDrops(container) {
+  container.addEventListener("dragenter", (event) => {
+    const target = ingredientPhotoDropTarget(event);
+    if (!target) return;
+    event.preventDefault();
+    setIngredientPhotoDropState(target.dataset.ingredientPhotoDrop, "drag", "Drop to upload");
+  });
+  container.addEventListener("dragover", (event) => {
+    const target = ingredientPhotoDropTarget(event);
+    if (!target) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  });
+  container.addEventListener("dragleave", (event) => {
+    const target = ingredientPhotoDropTarget(event);
+    if (!target || target.contains(event.relatedTarget)) return;
+    setIngredientPhotoDropState(target.dataset.ingredientPhotoDrop, "", null);
+  });
+  container.addEventListener("drop", (event) => {
+    const target = ingredientPhotoDropTarget(event);
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressListClickUntil = performance.now() + 500;
+    const files = [...event.dataTransfer.files];
+    if (files.length !== 1) {
+      setIngredientPhotoDropState(target.dataset.ingredientPhotoDrop, "", null);
+      toast("Drop one photo at a time.");
+      return;
+    }
+    saveDroppedIngredientPhoto(target.dataset.ingredientPhotoDrop, files[0]);
+  });
+}
+function ingredientLookup(name, drafts = new Map(), excludeId = "") {
+  const key = String(name || "")
+    .trim()
+    .toLocaleLowerCase();
+  if (!key) return null;
+  return (
+    [...ingredients(), ...drafts.values()].find(
+      (item) =>
+        item.id !== excludeId &&
+        [item.title, ...(item.aliases || [])].some(
+          (value) => String(value).trim().toLocaleLowerCase() === key,
+        ),
+    ) || null
+  );
+}
+function ingredientDatalist(drafts) {
+  return `<datalist id="ingredient-options">${[...ingredients(), ...drafts.values()]
+    .sort(alpha)
+    .map((item) => `<option value="${e(item.title)}"></option>`)
+    .join("")}</datalist>`;
+}
+function recipeIngredientRow(item = {}) {
+  return `<div class="recipe-ingredient-row" draggable="true" data-row-id="${e(item.id || crypto.randomUUID())}"><button type="button" class="ingredient-drag" aria-label="Move ingredient">⋮⋮</button><label><input aria-label="Amount" name="ingredientAmount" value="${e(item.amount || "")}" maxlength="100" placeholder="Amount"></label><label class="ingredient-name-field"><input aria-label="Ingredient" name="ingredientName" value="${e(item.ingredientId ? ingredientName(item.ingredientId) : item.name || "")}" data-ingredient-id="${e(item.ingredientId || "")}" list="ingredient-options" maxlength="200" autocomplete="off" placeholder="Ingredient"><button type="button" class="inline-ingredient-add" hidden></button></label><label><input aria-label="Notes" name="ingredientNotes" value="${e(item.notes || "")}" maxlength="300" placeholder="Notes"></label><button type="button" class="ingredient-remove" aria-label="Remove ingredient">×</button></div>`;
+}
+function recipeIngredientEditor(recipe) {
+  const rows = recipe.recipeIngredients?.length ? recipe.recipeIngredients : [{}];
+  return `<fieldset class="recipe-ingredient-editor"><legend>Ingredients</legend><div id="recipeIngredientRows">${rows.map(recipeIngredientRow).join("")}</div><button type="button" class="secondary" id="addIngredientRow">Add ingredient</button></fieldset>`;
+}
+function bindRecipeIngredientEditor(form, drafts, markDirty) {
+  const container = form.querySelector("#recipeIngredientRows");
+  if (!container) return;
+  const refreshOptions = () => {
+    form.querySelector("#ingredient-options")?.remove();
+    container.insertAdjacentHTML("afterend", ingredientDatalist(drafts));
+  };
+  const bindRow = (row) => {
+    const input = row.querySelector("[name=ingredientName]"),
+      add = row.querySelector(".inline-ingredient-add");
+    const resolve = () => {
+      const match = ingredientLookup(input.value, drafts);
+      input.dataset.ingredientId = match?.id || "";
+      const name = input.value.trim();
+      add.hidden = !name || !!match;
+      add.textContent = name ? `Add “${name}” to Ingredients` : "";
+    };
+    input.addEventListener("input", () => {
+      resolve();
+      markDirty();
+    });
+    input.addEventListener("change", resolve);
+    add.onclick = () => {
+      const name = input.value.trim();
+      if (!name) return;
+      const found = ingredientLookup(name, drafts);
+      if (found) {
+        input.dataset.ingredientId = found.id;
+        input.value = found.title;
+      } else {
+        const item = {
+          id: crypto.randomUUID(),
+          type: "ingredient",
+          title: name,
+          aliases: [],
+          tagIds: [],
+          hidden: false,
+          body: "",
+          substitutes: "",
+          photos: [],
+          richText: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        drafts.set(item.id, item);
+        input.dataset.ingredientId = item.id;
+        input.value = item.title;
+        refreshOptions();
+      }
+      add.hidden = true;
+      markDirty();
+    };
+    row.querySelector(".ingredient-remove").onclick = () => {
+      if (container.children.length === 1) {
+        row.querySelectorAll("input").forEach((field) => (field.value = ""));
+        input.dataset.ingredientId = "";
+        resolve();
+      } else row.remove();
+      markDirty();
+    };
+    resolve();
+  };
+  container.querySelectorAll(".recipe-ingredient-row").forEach(bindRow);
+  $("#addIngredientRow").onclick = () => {
+    container.insertAdjacentHTML("beforeend", recipeIngredientRow());
+    bindRow(container.lastElementChild);
+    markDirty();
+  };
+  let dragged = null;
+  container.addEventListener("dragstart", (event) => {
+    dragged = event.target.closest(".recipe-ingredient-row");
+    if (!dragged) {
+      event.preventDefault();
+      return;
+    }
+    dragged.classList.add("dragging");
+  });
+  container.addEventListener("dragover", (event) => {
+    if (!dragged) return;
+    event.preventDefault();
+    const target = event.target.closest(".recipe-ingredient-row");
+    if (!target || target === dragged) return;
+    const rect = target.getBoundingClientRect();
+    container.insertBefore(dragged, event.clientY < rect.top + rect.height / 2 ? target : target.nextSibling);
+  });
+  container.addEventListener("dragend", () => {
+    dragged?.classList.remove("dragging");
+    dragged = null;
+    markDirty();
+  });
+  container.addEventListener("keydown", (event) => {
+    const handle = event.target.closest(".ingredient-drag");
+    if (!handle || !event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    const row = handle.closest(".recipe-ingredient-row"),
+      sibling = event.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+    if (!sibling) return;
+    if (event.key === "ArrowUp") container.insertBefore(row, sibling);
+    else container.insertBefore(sibling, row);
+    handle.focus();
+    markDirty();
+  });
+  refreshOptions();
+}
+function collectRecipeIngredients(form, drafts) {
+  const result = [];
+  for (const row of form.querySelectorAll(".recipe-ingredient-row")) {
+    const amount = row.querySelector("[name=ingredientAmount]").value.trim(),
+      input = row.querySelector("[name=ingredientName]"),
+      notes = row.querySelector("[name=ingredientNotes]").value.trim(),
+      name = input.value.trim();
+    if (!amount && !name && !notes) continue;
+    let item = ingredientLookup(name, drafts);
+    if (!item && input.dataset.ingredientId) item = get(input.dataset.ingredientId);
+    if (!item) throw Error(`Choose “${name || "the ingredient"}” from the list or add it to Ingredients.`);
+    result.push({ id: row.dataset.rowId || crypto.randomUUID(), ingredientId: item.id, amount, notes });
+  }
+  return result;
+}
+function ingredientFields(item) {
+  const tags = ingredientTags();
+  return `${field("title", "Ingredient name", item.title || "", "text", true)}${field("aliases", "Aliases (comma separated)", (item.aliases || []).join(", "))}${area("substitutes", "Substitutes", item.substitutes || "", 4000)}${richArea("body", "Cooking notes", item.body, item.richText)}<fieldset class="ingredient-tag-picker"><legend>Tags</legend>${tags.length ? tags.map((tag) => `<label class="check"><input type="checkbox" name="tagIds" value="${e(tag.id)}" ${(item.tagIds || []).includes(tag.id) ? "checked" : ""}>${e(tag.title)}</label>`).join("") : '<p class="small">No tags yet. Use Manage tags in the Ingredients tab.</p>'}</fieldset><label class="check"><input type="checkbox" name="hidden" ${item.hidden ? "checked" : ""}>Hide from the Ingredients list</label><p class="small">Hidden ingredients remain available in recipe autocomplete and direct links.</p>`;
+}
+function openEditor(record = null, kind = null, carId = null, prefill = null) {
+  const type =
+    kind ||
+    record?.type ||
+    (tab === "recipes"
+      ? foodView === "ingredients"
+        ? "ingredient"
+        : "recipe"
+      : { notes: "note", cars: "car", todos: "todo" }[tab]);
+  if (!type) return;
+  const r = record || prefill || {},
+    d = $("#editor"),
+    drafts = new Map(),
+    draftKey = "entry:" + type + ":" + (record?.id || carId || "new"),
+    saved = readDraft(draftKey),
+    draftRecordId = record?.id || saved?.recordId || crypto.randomUUID();
+  let attachmentIds = [...(record?.photos || [])],
+    newPhotos = new Map(),
+    removed = false;
+  d.classList.toggle("note-editor", type === "note");
+  let noteBody = "";
+  let fields =
+    type === "todo"
+      ? `<label>To-Do<textarea class="todo-title" name="title" maxlength="300" rows="1" required autofocus>${e(r.title || "")}</textarea></label>`
+      : type === "ingredient"
+        ? ingredientFields(r)
+        : field(
+            "title",
+            {
+              recipe: "What did you cook?",
+              note: "Title",
+              car: "Name",
+              maintenance: "What was done?",
+              reminder: "What needs doing?",
+            }[type],
+            r.title || "",
+            "text",
+            true,
+          );
+  if (type === "recipe")
+    fields +=
+      select(
+        "category",
+        "Category",
+        RECIPE_CATEGORIES.map((category) => [category, category]),
+        recipeCategory(r),
+      ) +
+      field("date", "Date", r.date || localDate(), "date", true) +
+      field("servings", "Original servings (optional)", r.servings || "", "number") +
+      recipeIngredientEditor(r) +
+      (r.ingredients ? richArea("ingredients", "Legacy ingredients", r.ingredients, r.richText) : "") +
+      richArea("method", "Method", r.method, r.richText) +
+      richArea("body", "Notes", r.body, r.richText);
+  if (type === "note") {
+    fields +=
+      noteCategoryField(r.category || "General") +
+      `<label class="check"><input name="pinned" type="checkbox" ${record?.pinned ? "checked" : ""}>Pin this note</label>`;
+    noteBody = richArea("body", "Note", r.body, r.richText);
+  }
+  if (type === "car")
+    fields += `<div class="two">${field("year", "Year", r.year, "number")}${field("make", "Make", r.make)}</div>${field("model", "Model / trim", r.model)}${field("owner", "Owner", r.owner)}${select(
+      "status",
+      "Ownership",
+      [
+        ["current", "Currently owned"],
+        ["past", "Previously owned"],
+      ],
+      r.status || "current",
+    )}<div class="two">${field("ownedFrom", "Owned from", r.ownedFrom, "date")}${field("ownedTo", "Owned until", r.ownedTo, "date")}</div><div class="two">${field("odometer", "Odometer", r.odometer, "number")}${select(
+      "unit",
+      "Units",
+      [
+        ["mi", "Miles"],
+        ["km", "Kilometers"],
+      ],
+      r.unit || "mi",
+    )}</div>${field("vin", "VIN", r.vin)}${richArea("body", "Details & memories", r.body, r.richText)}`;
+  if (type === "todo")
+    fields += `${!record ? '<label class="check recurring-check"><input name="recurring" type="checkbox">Set recurring</label>' : ""}<label><span id="todoDateLabel">Due date</span><input class="todo-date" name="date" type="text" value="${e(shortTodoDate(r.date))}" inputmode="numeric" autocomplete="off" placeholder="MM/DD/YY" maxlength="8" required></label>${
+      !record
+        ? `<div id="recurringFields" hidden>${select(
+            "intervalMonths",
+            "Frequency",
+            Array.from({ length: 12 }, (_, i) => [String(i + 1), `Every ${i + 1} month${i ? "s" : ""}`]),
+            "6",
+          )}<p class="small">Each To-Do appears seven days before its due date. The schedule stays anchored to the start date.</p></div>`
+        : ""
+    }`;
+  if (type === "maintenance" || type === "reminder")
+    fields +=
+      field(
+        "date",
+        type === "maintenance" ? "Date" : "Due date (optional)",
+        r.date || (type === "maintenance" ? localDate() : ""),
+        "date",
+        type === "maintenance",
+      ) +
+      field(
+        "mileage",
+        type === "maintenance" ? "Odometer" : "Due at odometer (optional)",
+        r.mileage,
+        "number",
+      ) +
+      (type === "maintenance"
+        ? field("cost", "Cost (USD)", r.cost, "number") + field("provider", "Shop / provider", r.provider)
+        : "") +
+      area("body", "Notes", r.body);
+  const maxPhotos = type === "car" ? 100 : type === "ingredient" ? 1 : 12;
+  if (["recipe", "ingredient", "car", "maintenance"].includes(type))
+    fields += `<label class="photo-drop-zone" id="photoDropZone"><input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" ${maxPhotos > 1 ? "multiple" : ""}><span class="photo-drop-icon" aria-hidden="true">+</span><strong>${maxPhotos > 1 ? "Drop photos here or choose files" : "Drop a photo here or choose a file"}</strong><span>JPEG, PNG, WebP, or AVIF</span></label><p class="small">Photos up to 8 MB keep their original dimensions. Larger photos are scaled down until they fit. Images are never enlarged.${maxPhotos > 1 ? ` Select multiple photos at once. Up to ${maxPhotos} per entry.` : ""}</p><div id="attachments" class="photos"></div>`;
+  const heading = `${record ? "Edit" : "New"} ${{ recipe: "recipe entry", ingredient: "ingredient", note: "note", car: "car", todo: "To-Do", maintenance: "maintenance log", reminder: "reminder" }[type]}`,
+    actions = `${record && ["maintenance", "reminder", "todo"].includes(type) ? '<button type="button" class="danger" id="deleteChild">Delete</button>' : ""}${record?.type === "todo" && record.scheduleId ? '<button type="button" class="secondary" id="cancelTodoReminder">Cancel reminder</button>' : ""}${record?.type === "todo" ? `<button type="button" class="secondary" id="toggleTodo">${record.done ? "Restore" : "Complete"}</button>` : ""}<button type="button" class="ghost" data-close>Cancel</button><button class="primary" type="submit">Save</button>`;
+  d.innerHTML =
+    type === "note"
+      ? `<form class="note-editor-form"><div class="modal-head"><h2>${e(heading)}</h2><button class="text-button" type="button" data-close aria-label="Close editor">×</button></div><div class="form-body note-editor-meta">${fields}<p class="form-error" role="alert"></p></div><div class="note-editor-content">${noteBody}</div><div class="form-actions">${actions}</div></form>`
+      : `<form><div class="modal-head"><h2>${e(heading)}</h2><button class="text-button" type="button" data-close aria-label="Close editor">×</button></div><div class="form-body">${fields}${r.sourceHubId ? `<button type="button" class="ghost" id="openTodoSource">Open ${e(r.sourceLabel || "linked reference")}</button>` : ""}<p class="form-error" role="alert"></p></div><div class="form-actions">${actions}</div></form>`;
+  let dirty = false,
+    submitting = false;
+  const form = d.querySelector("form");
+  if (saved) {
+    for (const item of saved.ingredients || []) drafts.set(item.id, item);
+    const rows = form.querySelector("#recipeIngredientRows");
+    if (rows && saved.rows?.length)
+      rows.innerHTML = saved.rows
+        .map((item) => recipeIngredientRow({ ...item, ingredientId: "", name: item.name }))
+        .join("");
+    restoreDraft(form, saved);
+    dirty = true;
+  }
+  const markDirty = () => {
+    dirty = true;
+    storeDraft(draftKey, form, {
+      recordId: draftRecordId,
+      ingredients: [...drafts.values()],
+      baseStamp: saved?.baseStamp || record?.updatedAt || "",
+      baseRecord: saved?.baseRecord || record || null,
+    });
+  };
+  form.oninput = markDirty;
+  bindRichEditors(form, markDirty);
+  bindRecipeIngredientEditor(form, drafts, markDirty);
+  if (saved?.baseStamp && record && saved.baseStamp !== record.updatedAt) {
+    form.querySelector(".draft-restored").textContent =
+      "Recovered draft from an older version. Conflicting changes will not overwrite the saved entry.";
+  }
+  const releasePhoto = (photo) => {
+    if (photo?.previewUrl) {
+      URL.revokeObjectURL(photo.previewUrl);
+      photo.previewUrl = "";
+    }
+  };
+  const releasePreviews = () => newPhotos.forEach(releasePhoto);
+  d.addEventListener("close", releasePreviews, { once: true });
+  const close = async () => {
+    if (submitting) return;
+    if (dirty && !(await ask("Discard changes?", "Your unsaved changes will be lost.", "Discard", true)))
+      return;
+    clearDraft(draftKey);
+    removed = true;
+    d.close();
+  };
+  d.querySelectorAll("[data-close]").forEach((button) => (button.onclick = close));
+  d.oncancel = (event) => {
+    event.preventDefault();
+    close();
+  };
+  d.querySelector("[name=recurring]")?.addEventListener("change", (event) => {
+    $("#recurringFields").hidden = !event.target.checked;
+    $("#todoDateLabel").textContent = event.target.checked ? "Start date" : "Due date";
+    dirty = true;
+  });
+  const statusText = (photo) =>
+    photo?.status === "preparing"
+      ? "Preparing…"
+      : photo?.status === "uploading"
+        ? `Uploading ${photo.progress || 0}%`
+        : photo?.status === "error"
+          ? photo.error || "Photo failed"
+          : photo?.status === "uploaded"
+            ? "Uploaded"
+            : "Ready";
+  const drawAttachments = () => {
+    const area = $("#attachments");
+    if (!area) return;
+    area.innerHTML = attachmentIds
+      .map((item) => {
+        const key = photoKey(item),
+          pendingPhoto = newPhotos.get(key),
+          url = pendingPhoto?.previewUrl || photoSource(item, "tiny"),
+          status = pendingPhoto ? statusText(pendingPhoto) : "";
+        return `<div class="attachment" data-attachment-id="${e(key)}">${url ? `<img src="${e(url)}" alt="Attached photo" loading="lazy" decoding="async">` : '<span class="attachment-placeholder">Preparing photo…</span>'}${pendingPhoto ? `<span class="attachment-status ${pendingPhoto.status === "error" ? "error" : ""}">${e(status)}</span>${pendingPhoto.status === "uploading" ? `<span class="attachment-progress"><i style="width:${Math.max(0, Math.min(100, pendingPhoto.progress || 0))}%"></i></span>` : ""}${pendingPhoto.status === "error" ? `<button type="button" class="attachment-retry" data-retry-photo="${e(key)}">Retry</button>` : ""}` : ""}<button type="button" class="attachment-remove" data-remove-photo="${e(key)}" aria-label="Remove photo">×</button></div>`;
+      })
+      .join("");
+  };
+  const updateAttachmentStatus = (photo) => {
+    const card = $("#attachments")?.querySelector(`[data-attachment-id="${CSS.escape(photo.id)}"]`),
+      status = card?.querySelector(".attachment-status"),
+      bar = card?.querySelector(".attachment-progress i");
+    if (status) status.textContent = statusText(photo);
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, photo.progress || 0))}%`;
+  };
+  const preparePhoto = async (file, id) => {
+    const previous = newPhotos.get(id);
+    releasePhoto(previous);
+    newPhotos.set(id, { id, file, name: file.name || "red-ridge-photo", status: "preparing", progress: 0 });
+    drawAttachments();
+    try {
+      const photo = await compress(file, id);
+      photo.file = file;
+      newPhotos.set(id, photo);
+    } catch (error) {
+      newPhotos.set(id, {
+        id,
+        file,
+        name: file.name || "red-ridge-photo",
+        status: "error",
+        progress: 0,
+        error: error.message,
+      });
+    }
+    if (!removed) drawAttachments();
+  };
+  const attachmentArea = $("#attachments");
+  attachmentArea?.addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-remove-photo]"),
+      retry = event.target.closest("[data-retry-photo]");
+    if (remove) {
+      const key = remove.dataset.removePhoto;
+      releasePhoto(newPhotos.get(key));
+      newPhotos.delete(key);
+      attachmentIds = attachmentIds.filter((item) => photoKey(item) !== key);
+      dirty = true;
+      drawAttachments();
+      return;
+    }
+    if (retry) {
+      const photo = newPhotos.get(retry.dataset.retryPhoto);
+      if (photo?.file) preparePhoto(photo.file, photo.id);
+    }
+  });
+  drawAttachments();
+  const photoInput = $("#photoInput"),
+    dropZone = $("#photoDropZone");
+  if (photoInput && dropZone) {
+    const processPhotos = async (files) => {
+      files = [...files];
+      if (!files.length) return;
+      const button = form.querySelector("[type=submit]");
+      button.disabled = true;
+      photoInput.disabled = true;
+      dropZone.classList.add("processing");
+      try {
+        if (attachmentIds.length + files.length > maxPhotos)
+          throw Error(`Keep up to ${maxPhotos} photo${maxPhotos === 1 ? "" : "s"} per entry.`);
+        const queued = files.map((file) => ({ file, id: crypto.randomUUID() }));
+        for (const { file, id } of queued) {
+          attachmentIds.push(id);
+          newPhotos.set(id, {
+            id,
+            file,
+            name: file.name || "red-ridge-photo",
+            status: "preparing",
+            progress: 0,
+          });
+        }
+        dirty = true;
+        drawAttachments();
+        for (const { file, id } of queued) {
+          if (removed) return;
+          await preparePhoto(file, id);
+        }
+        form.querySelector(".form-error").textContent = "";
+      } catch (error) {
+        form.querySelector(".form-error").textContent = error.message;
+      } finally {
+        button.disabled = false;
+        photoInput.disabled = false;
+        photoInput.value = "";
+        dropZone.classList.remove("processing", "drag-over");
+      }
+    };
+    photoInput.addEventListener("change", (event) => processPhotos(event.target.files));
+    for (const name of ["dragenter", "dragover"])
+      dropZone.addEventListener(name, (event) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        dropZone.classList.add("drag-over");
+      });
+    dropZone.addEventListener("dragleave", (event) => {
+      if (!dropZone.contains(event.relatedTarget)) dropZone.classList.remove("drag-over");
+    });
+    dropZone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      dropZone.classList.remove("drag-over");
+      processPhotos(event.dataTransfer.files);
+    });
+  }
+  $("#deleteChild")?.addEventListener("click", async () => {
+    d.close();
+    if (record.type === "todo") await removeTodo(record);
+    else await removeRecord(record);
+  });
+  $("#toggleTodo")?.addEventListener("click", async () => {
+    await setTodoDone(record, !record.done);
+    d.close();
+  });
+  $("#cancelTodoReminder")?.addEventListener("click", async () => {
+    const schedule = get(record.scheduleId);
+    d.close();
+    await cancelSchedule(schedule);
+  });
+  $("#openTodoSource")?.addEventListener("click", () => {
+    d.close();
+    tab = "notes";
+    filter = "all";
+    selected = r.sourceHubId;
+    writeViewHistory();
+    render();
+  });
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    submitting = true;
+    const button = form.querySelector("[type=submit]"),
+      error = form.querySelector(".form-error");
+    button.disabled = true;
+    try {
+      if (
+        saved?.baseStamp &&
+        record &&
+        saved.baseStamp !== record.updatedAt &&
+        !saved.baseRecord &&
+        !(await ask(
+          "Older draft",
+          "This draft was created from an older saved version. Saving may overwrite fields changed elsewhere. Continue?",
+          "Save draft",
+        ))
+      )
+        return;
+      const data = new FormData(form),
+        val = (name) => String(data.get(name) || "").trim();
+      if (!val("title")) throw Error("Add a title first.");
+      const stamp = new Date().toISOString();
+      let next = {
+        ...(saved?.baseRecord || record),
+        id: draftRecordId,
+        type,
+        title: val("title"),
+        createdAt: record?.createdAt || stamp,
+        updatedAt: stamp,
+      };
+      const fieldsByType = {
+        recipe: ["category", "date", "ingredients", "method", "body"],
+        ingredient: ["substitutes", "body"],
+        note: ["category", "body"],
+        car: [
+          "year",
+          "make",
+          "model",
+          "owner",
+          "status",
+          "ownedFrom",
+          "ownedTo",
+          "odometer",
+          "unit",
+          "vin",
+          "body",
+        ],
+        todo: ["date"],
+        maintenance: ["date", "mileage", "cost", "provider", "body"],
+        reminder: ["date", "mileage", "body"],
+      };
+      for (const key of fieldsByType[type]) next[key] = val(key);
+      if (type === "recipe") {
+        next.recipeIngredients = collectRecipeIngredients(form, drafts);
+        const servings = val("servings");
+        if (
+          servings &&
+          (!Number.isFinite(Number(servings)) || Number(servings) <= 0 || Number(servings) > 1000)
+        )
+          throw Error("Enter a valid serving count.");
+        if (servings) next.servings = Number(servings);
+        else delete next.servings;
+      }
+      if (type === "ingredient") {
+        const duplicate = ingredientLookup(next.title, new Map(), next.id);
+        if (duplicate) throw Error(`“${duplicate.title}” already uses that name or alias.`);
+        next.aliases = val("aliases")
+          .split(",")
+          .map((value) => value.trim())
+          .filter(Boolean);
+        const seen = new Set();
+        next.aliases = next.aliases.filter((value) => {
+          const key = value.toLocaleLowerCase();
+          if (seen.has(key) || key === next.title.toLocaleLowerCase()) return false;
+          seen.add(key);
+          return true;
+        });
+        for (const alias of next.aliases) {
+          const conflict = ingredientLookup(alias, new Map(), next.id);
+          if (conflict) throw Error(`“${alias}” is already used by ${conflict.title}.`);
+        }
+        next.tagIds = data.getAll("tagIds").map(String);
+        next.hidden = data.has("hidden");
+      }
+      if (type === "car" && next.odometer !== "" && next.odometer !== record?.odometer) {
+        const n = Number(next.odometer);
+        if (!Number.isFinite(n) || n < 0) throw Error("Enter a valid odometer reading.");
+        next.odometerReadings = [
+          ...(record?.odometerReadings || []),
+          { id: crypto.randomUUID(), date: localDate(), value: n, unit: next.unit || "mi" },
+        ];
+      }
+      if (type === "car" && next.ownedFrom && next.ownedTo && next.ownedTo < next.ownedFrom)
+        throw Error("Owned until must be after owned from.");
+      if (type === "reminder" && !next.date && !next.mileage)
+        throw Error("Add a due date or odometer reading.");
+      if (["maintenance", "reminder"].includes(type)) {
+        next.carId = record?.carId || carId;
+        next.done = record?.done || false;
+      }
+      if (type === "maintenance") {
+        next.mileageUnit = record?.mileageUnit || get(next.carId)?.unit || "mi";
+        next.scheduledDate = record?.scheduledDate || "";
+        next.completedDate = record?.completedDate || "";
+        if (record?.completedAt) next.completedAt = record.completedAt;
+      }
+      if (type === "todo") {
+        const date = parseTodoDate(next.date),
+          order =
+            record?.order ?? listType("todo").reduce((max, item) => Math.max(max, item.order || 0), -1) + 1,
+          source = {
+            sourceHubId: r.sourceHubId || "",
+            sourceItemId: r.sourceItemId || "",
+            sourceLabel: r.sourceLabel || "",
+          };
+        if (!record && data.has("recurring")) {
+          const intervalMonths = Number(val("intervalMonths"));
+          if (!Number.isInteger(intervalMonths) || intervalMonths < 1 || intervalMonths > 12)
+            throw Error("Choose a frequency from 1 to 12 months.");
+          next = {
+            id: "schedule_" + draftRecordId,
+            type: "todoSchedule",
+            title: next.title,
+            startDate: date,
+            intervalMonths,
+            order,
+            ...source,
+            createdAt: next.createdAt,
+            updatedAt: next.updatedAt,
+          };
+        } else {
+          next.date = date;
+          next.done = record?.done || false;
+          next.order = order;
+          Object.assign(next, source);
+          if (record?.scheduleId) {
+            next.scheduleId = record.scheduleId;
+            next.scheduledDate = record.scheduledDate;
+          }
+        }
+      }
+      if (["recipe", "ingredient", "car", "maintenance"].includes(type)) {
+        for (let index = 0; index < attachmentIds.length; index++) {
+          const item = attachmentIds[index],
+            key = photoKey(item),
+            pendingPhoto = newPhotos.get(key);
+          if (!pendingPhoto) continue;
+          if (!(pendingPhoto.blob instanceof Blob))
+            throw Error("Retry or remove the failed photo before saving.");
+          pendingPhoto.status = "uploading";
+          pendingPhoto.progress = 0;
+          pendingPhoto.error = "";
+          drawAttachments();
+          try {
+            const uploaded = await uploadCloudinary(pendingPhoto, type, (progress) => {
+              pendingPhoto.progress = progress;
+              updateAttachmentStatus(pendingPhoto);
+            });
+            pendingPhoto.status = "uploaded";
+            pendingPhoto.progress = 100;
+            attachmentIds[index] = uploaded;
+            releasePhoto(pendingPhoto);
+            newPhotos.delete(key);
+            drawAttachments();
+          } catch (uploadError) {
+            pendingPhoto.status = "error";
+            pendingPhoto.error = uploadError.message;
+            drawAttachments();
+            throw Error(`${pendingPhoto.name}: ${uploadError.message}`);
+          }
+        }
+        next.photos = [...attachmentIds];
+        if (["recipe", "car"].includes(type))
+          next.coverPhotoId = next.photos.some((photo) => photoKey(photo) === record?.coverPhotoId)
+            ? record.coverPhotoId
+            : photoKey(next.photos[0]) || "";
+      }
+      if (["recipe", "ingredient", "note", "car"].includes(type)) next.richText = true;
+      if (type === "note") {
+        next.pinned = data.has("pinned");
+        const existing = noteCategories().find(
+          (category) => category.toLocaleLowerCase() === next.category.toLocaleLowerCase(),
+        );
+        next.category = existing || next.category || "General";
+      }
+      const ops = [...drafts.values()].map((item) => ({ id: item.id, value: item }));
+      ops.push({
+        id: next.id,
+        value: next,
+        base: record && recordTables().byId.has(record.id) ? saved?.baseRecord || record : null,
+      });
+      await persist(ops, { waitForServer: navigator.onLine });
+      if (["maintenance", "reminder"].includes(type)) {
+        tab = "cars";
+        selected = next.carId;
+        writeViewHistory(true);
+      } else if (!["todo"].includes(type)) {
+        selected = next.id;
+        writeViewHistory();
+      }
+      clearDraft(draftKey);
+      dirty = false;
+      removed = true;
+      d.close();
+      renderList();
+      renderDetail();
+      toast(
+        next.type === "todoSchedule"
+          ? "Recurring reminder created"
+          : navigator.onLine
+            ? "Saved to Firebase"
+            : "Saved to offline queue",
+      );
+    } catch (caught) {
+      error.textContent = caught.message;
+    } finally {
+      submitting = false;
+      button.disabled = false;
+    }
+  };
+  d.showModal();
+  if (type === "todo") {
+    const input = form.elements.title,
+      dateInput = form.elements.date,
+      resize = () => {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 240) + "px";
+        input.style.overflowY = input.scrollHeight > 240 ? "auto" : "hidden";
+      };
+    input.addEventListener("input", resize);
+    dateInput.addEventListener("input", () => {
+      const formatted = formatTodoDateInput(dateInput.value);
+      if (dateInput.value !== formatted) dateInput.value = formatted;
+    });
+    resize();
+    requestAnimationFrame(() => input.focus());
+  }
+}
+$("#editor").addEventListener("close", () => {
+  const d = $("#editor");
+  d.oncancel = null;
+  d.classList.remove("note-editor");
+  setTimeout(() => {
+    if (!d.open) d.innerHTML = "";
+  }, 240);
+});
+document.addEventListener(
+  "click",
+  (event) => {
+    const dialog = event.target;
+    if (dialog?.tagName !== "DIALOG" || !dialog.open) return;
+    const rect = dialog.getBoundingClientRect(),
+      outside =
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom;
+    if (!outside) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dialog.querySelector("#no,[data-close],#closeCloudinary,#closePhoto")?.click();
+  },
+  true,
+);
+function closeDetailTray() {
+  if (!selected || ["settings", "tools", "todos"].includes(tab)) return false;
+  selected = null;
+  writeViewHistory();
+  $("#list")
+    .querySelectorAll("[data-open].selected")
+    .forEach((item) => item.classList.remove("selected"));
+  renderDetail();
+  restoreListScroll();
+  return true;
+}
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || document.querySelector("dialog[open]") || !closeDetailTray()) return;
+  event.preventDefault();
+  event.stopPropagation();
+});
+$("#list").addEventListener("click", handleListOpen, true);
+bindIngredientPhotoDrops($("#list"));
 bindCategoryPaging();
 bindTodoPullClear();
-$('#detail').addEventListener('click',handleDetailFoodNav,true);
-$('#detail').addEventListener('click',handleDetailPhoto,true);
-bindIngredientPhotoDrops($('#detail'));
-$('#detail').addEventListener('click',event=>event.stopPropagation());
-$('#detail').addEventListener('scroll',()=>{const note=get(selected);if(isNoteHub(note))hubState(note).scrollTop=$('#detail').scrollTop},{passive:true});
-$('#add').onclick=()=>tab==='notes'?openNoteCreator():openEditor();$('#home').onclick=()=>{tab='recipes';selected=null;filter='all';query='';writeViewHistory();render()};
-function entryCover(r){return r.photos?.find(p=>photoKey(p)===r.coverPhotoId)||r.photos?.[0]}
-function carCover(r){return entryCover(r)}
-function recipeCover(r){return entryCover(r)}
-// Flattens sanitized rich HTML into an array of plain lines, one per block/list item, with a
-// bullet or number prefix for list items, since canvas can only draw plain wrapped text.
-// A blank '' entry marks a paragraph gap (an extra Enter to separate paragraphs); callers draw
-// it as vertical space with no text. Leading/trailing/duplicate blanks are trimmed either way.
-function trimBlankLines(lines){
- const out=[];
- for(const l of lines)if(l!==''||(out.length&&out[out.length-1]!==''))out.push(l);
- while(out.length&&out[0]==='')out.shift();
- while(out.length&&out[out.length-1]==='')out.pop();
- return out;
+$("#detail").addEventListener("click", handleDetailFoodNav, true);
+$("#detail").addEventListener("click", handleDetailPhoto, true);
+bindIngredientPhotoDrops($("#detail"));
+$("#detail").addEventListener("click", (event) => event.stopPropagation());
+$("#detail").addEventListener(
+  "scroll",
+  () => {
+    const note = get(selected);
+    if (isNoteHub(note)) hubState(note).scrollTop = $("#detail").scrollTop;
+  },
+  { passive: true },
+);
+$("#add").onclick = () => (tab === "notes" ? openNoteCreator() : openEditor());
+$("#home").onclick = () => {
+  tab = "recipes";
+  selected = null;
+  filter = "all";
+  query = "";
+  writeViewHistory();
+  render();
+};
+function entryCover(r) {
+  return r.photos?.find((p) => photoKey(p) === r.coverPhotoId) || r.photos?.[0];
 }
-function richTextBlockLines(value,formatted){
- const text=String(value||'');
- if(!text.trim())return [];
- if(!formatted)return trimBlankLines(text.split(/\r?\n/).map(l=>l.trim()));
- const template=document.createElement('template');
- template.innerHTML=sanitizeRichHTML(text);
- const lines=[];
- let buffer='',pendingPrefix='';
- // pendingPrefix is consumed by the first non-empty flush after it's set, so a bullet/number
- // lands on a list item's first sub-line even when an internal <br> splits it into several.
- const flush=()=>{const t=buffer.replace(/\s+/g,' ').trim();buffer='';if(t){lines.push(pendingPrefix+t);pendingPrefix=''}};
- const isEmptyBlock=el=>!(el.textContent||'').replace(/ /g,' ').trim();
- // Loose text sitting directly under the root (a common contenteditable quirk for the first
- // line typed) has no wrapping element, so it's tracked in `buffer` alongside <br>-separated
- // runs within a paragraph, and only flushed to its own line at each block/break boundary.
- const walk=parent=>{
-  for(const child of parent.childNodes){
-   if(child.nodeType===Node.TEXT_NODE){buffer+=child.data;continue}
-   if(child.nodeType!==Node.ELEMENT_NODE)continue;
-   if(child.tagName==='BR'){flush();continue}
-   if(child.tagName==='UL'){flush();for(const li of child.children){pendingPrefix='•  ';walk(li);flush()}continue}
-   if(child.tagName==='OL'){flush();[...child.children].forEach((li,i)=>{pendingPrefix=`${i+1}.  `;walk(li);flush()});continue}
-   // An empty <p>/<div> (just a stray <br> or nothing) is the paragraph-separating blank row a
-   // second Enter press creates; a non-empty one is walked as usual for its text.
-   if(child.tagName==='P'||child.tagName==='DIV'){flush();if(isEmptyBlock(child))lines.push('');else{walk(child);flush()}continue}
-   walk(child);
-  }
- };
- walk(template.content);
- flush();
- return lines.length?trimBlankLines(lines):[template.content.textContent.replace(/\s+/g,' ').trim()].filter(Boolean);
-}
-// Standard canvas word-wrap: greedily fills each line up to maxWidth, breaking on spaces.
-function wrapCanvasText(ctx,text,maxWidth){
- const words=text.split(' '),lines=[];
- let line='';
- for(const word of words){
-  const attempt=line?`${line} ${word}`:word;
-  if(ctx.measureText(attempt).width>maxWidth&&line){lines.push(line);line=word}
-  else line=attempt;
- }
- if(line)lines.push(line);
- return lines;
-}
-function loadImageForCanvas(url){
- return new Promise((resolve,reject)=>{
-  const img=new Image();
-  img.crossOrigin='anonymous';
-  img.onload=()=>resolve(img);
-  img.onerror=()=>reject(Error('image failed to load'));
-  img.src=url;
- });
-}
-async function buildRecipeShareImage(r){
- const W=1080,PAD=64,CW=W-PAD*2;
- const sourceRow=$('#list').querySelector(`[data-open="${CSS.escape(r.id)}"]`);
- const accent=sourceRow?.style.getPropertyValue('--band-top')||'#F9732F';
- const cover=recipeCover(r),photoUrl=cover?photoSource(cover,'detail'):'';
- let photo=null;
- if(photoUrl){try{photo=await loadImageForCanvas(photoUrl)}catch{photo=null}}
- await Promise.all(['700 56px Figtree','600 40px Figtree','600 34px Figtree','400 32px Figtree'].map(f=>document.fonts.load(f).catch(()=>{})));
- const meta=[recipeCategory(r),dateLabel(r.date)].filter(Boolean).join(' · ');
- const ingredientRows=(r.recipeIngredients||[]).map(item=>({amount:item.amount||'',name:ingredientName(item.ingredientId),notes:item.notes||''}));
- const legacyIngredients=ingredientRows.length?[]:richTextBlockLines(r.ingredients,false);
- const methodLines=richTextBlockLines(r.method,r.richText);
- const notesLines=richTextBlockLines(r.body,r.richText);
- const PHOTO_H=photo?Math.round(CW*3/4):0;
- const measure=document.createElement('canvas').getContext('2d');
- const section=(heading,lines,font)=>{
-  if(!lines.length)return {lines:[],height:0};
-  measure.font=font;
-  const wrapped=lines.flatMap(l=>l===''?['']:wrapCanvasText(measure,l,CW));
-  const fontSize=parseInt(font.match(/(\d+)px/)[1]),lineHeight=Math.round(fontSize*1.45);
-  return {heading,lines:wrapped,lineHeight,height:56+wrapped.length*lineHeight+28};
- };
- measure.font='700 56px Figtree';
- const titleLines=wrapCanvasText(measure,r.title,CW);
- const ingredientLineHeight=48;
- measure.font='400 30px Figtree';
- // Each row wraps "name, notes" as a hanging block indented past the amount column, with the
- // amount's own width reserved so wrapped continuation lines still clear it.
- const ingredientRowsWrapped=ingredientRows.map(row=>{
-  const amountText=row.amount?`${row.amount}  `:'';
-  const amountWidth=amountText?measure.measureText(amountText).width:0;
-  const fullText=row.notes?`${row.name}, ${row.notes}`:row.name;
-  const wrapped=wrapCanvasText(measure,fullText,CW-amountWidth);
-  const boundary=row.notes?row.name.length:fullText.length;
-  return {amountText,amountWidth,wrapped,boundary};
- });
- const ingredientTotalLines=ingredientRowsWrapped.reduce((n,row)=>n+row.wrapped.length,0);
- const ingredientsHeight=ingredientRows.length?56+ingredientTotalLines*ingredientLineHeight+28:section('Ingredients',legacyIngredients,'400 32px Figtree').height;
- const methodSection=section('Method',methodLines,'400 32px Figtree');
- const notesSection=section('Notes',notesLines,'400 32px Figtree');
- let y=PAD;
- y+=40; // wordmark
- y+=titleLines.length*66+16;
- y+=meta?44:0;
- y+=PHOTO_H?PHOTO_H+36:0;
- if(ingredientRows.length||legacyIngredients.length)y+=ingredientsHeight;
- y+=methodSection.height;
- y+=notesSection.height;
- y+=64; // footer
- const totalHeight=y+PAD;
- const canvas=document.createElement('canvas');
- canvas.width=W;canvas.height=totalHeight;
- const ctx=canvas.getContext('2d');
- ctx.fillStyle='#17242d';ctx.fillRect(0,0,W,totalHeight);
- ctx.fillStyle=accent;ctx.fillRect(0,0,W,8);
- let cy=PAD;
- ctx.fillStyle='#ffc44c';ctx.font='600 26px Figtree';ctx.textBaseline='alphabetic';
- ctx.fillText('Red Ridge',PAD,cy+22);
- cy+=40;
- ctx.fillStyle='#f5f8fa';ctx.font='700 56px Figtree';
- for(const line of titleLines){cy+=52;ctx.fillText(line,PAD,cy);cy+=14}
- cy+=16;
- if(meta){ctx.fillStyle='#b3c4ce';ctx.font='400 30px Figtree';cy+=30;ctx.fillText(meta,PAD,cy);cy+=14}
- if(photo){
-  const dx=PAD,dy=cy+16,dw=CW,dh=PHOTO_H,r2=24;
-  ctx.save();
-  if(ctx.roundRect){const path=new Path2D();path.roundRect(dx,dy,dw,dh,r2);ctx.clip(path)}
-  else{ctx.beginPath();ctx.moveTo(dx+r2,dy);ctx.arcTo(dx+dw,dy,dx+dw,dy+dh,r2);ctx.arcTo(dx+dw,dy+dh,dx,dy+dh,r2);ctx.arcTo(dx,dy+dh,dx,dy,r2);ctx.arcTo(dx,dy,dx+dw,dy,r2);ctx.closePath();ctx.clip()}
-  const scale=Math.max(dw/photo.width,dh/photo.height),sw=dw/scale,sh=dh/scale,sx=(photo.width-sw)/2,sy=(photo.height-sh)/2;
-  ctx.drawImage(photo,sx,sy,sw,sh,dx,dy,dw,dh);
-  ctx.restore();
-  cy=dy+dh+36;
- }
- const heading=text=>{ctx.fillStyle=accent;ctx.font='600 34px Figtree';cy+=34;ctx.fillText(text,PAD,cy);cy+=22};
- if(ingredientRows.length){
-  heading('Ingredients');
-  ctx.font='400 30px Figtree';
-  for(const row of ingredientRowsWrapped){
-   const x=PAD+row.amountWidth;
-   let consumed=0;
-   row.wrapped.forEach((line,i)=>{
-    cy+=ingredientLineHeight;
-    if(i===0&&row.amountText){ctx.fillStyle='#b3c4ce';ctx.fillText(row.amountText,PAD,cy)}
-    const lineStart=consumed,lineEnd=lineStart+line.length;
-    if(row.boundary>=lineEnd){ctx.fillStyle='#f5f8fa';ctx.fillText(line,x,cy)}
-    else if(row.boundary<=lineStart){ctx.fillStyle='#b3c4ce';ctx.fillText(line,x,cy)}
-    else{
-     const splitAt=row.boundary-lineStart,brightPart=line.slice(0,splitAt),quietPart=line.slice(splitAt);
-     ctx.fillStyle='#f5f8fa';ctx.fillText(brightPart,x,cy);
-     const brightWidth=ctx.measureText(brightPart).width;
-     ctx.fillStyle='#b3c4ce';ctx.fillText(quietPart,x+brightWidth,cy);
-    }
-    consumed=lineEnd+1;
-   });
-  }
-  cy+=28;
- }else if(legacyIngredients.length){
-  heading('Ingredients');
-  ctx.fillStyle='#f5f8fa';ctx.font='400 30px Figtree';
-  for(const line of legacyIngredients.flatMap(l=>l===''?['']:wrapCanvasText(measure,l,CW))){cy+=44;ctx.fillText(line,PAD,cy)}
-  cy+=28;
- }
- if(methodSection.lines.length){
-  heading('Method');
-  ctx.fillStyle='#f5f8fa';ctx.font='400 32px Figtree';
-  for(const line of methodSection.lines){cy+=methodSection.lineHeight;ctx.fillText(line,PAD,cy)}
-  cy+=28;
- }
- if(notesSection.lines.length){
-  heading('Notes');
-  ctx.fillStyle='#f5f8fa';ctx.font='400 32px Figtree';
-  for(const line of notesSection.lines){cy+=notesSection.lineHeight;ctx.fillText(line,PAD,cy)}
-  cy+=28;
- }
- ctx.fillStyle='#b3c4ce';ctx.font='400 24px Figtree';
- ctx.fillText('Shared from Red Ridge',PAD,totalHeight-PAD+8);
- return new Promise(resolve=>canvas.toBlob(resolve,'image/png',0.95));
-}
-async function shareRecipeCard(r){
- const button=$('#shareRecipe');
- if(button)button.disabled=true;
- try{
-  const blob=await buildRecipeShareImage(r);
-  if(!blob)throw Error('Could not create the image.');
-  const file=new File([blob],`${(r.title||'recipe').replace(/[^\w-]+/g,'-').slice(0,60)}.png`,{type:'image/png'});
-  if(navigator.canShare?.({files:[file]})){
-   await navigator.share({files:[file],title:r.title});
-  }else{
-   const url=URL.createObjectURL(blob),a=document.createElement('a');
-   a.href=url;a.download=file.name;a.click();
-   setTimeout(()=>URL.revokeObjectURL(url),1000);
-   toast('Sharing images isn’t supported here · image downloaded instead');
-  }
- }catch(err){
-  if(err.name!=='AbortError')toast(err.message||'Could not share this recipe.');
- }finally{
-  if(button)button.disabled=false;
- }
+function recipeCover(r) {
+  return entryCover(r);
 }
 // Ingredients without a photo get a tinted tile with their initial; the colour is stable per ingredient.
-const INGREDIENT_TILES=['#ff9277','#ffd064','#8fd694','#85c8d8','#85b9f2','#c4a0eb'];
-function ingredientTile(item){const name=String(item.title||'').trim();let hash=0;for(const c of String(item.id))hash=(hash*31+c.charCodeAt(0))>>>0;return `data-initial="${e(Array.from(name)[0]?.toLocaleUpperCase()||'?')}" style="--tile:${INGREDIENT_TILES[hash%INGREDIENT_TILES.length]}"`}
-function ingredientCover(r){return r.photos?.[0]}
-function ingredientHero(r){const cover=ingredientCover(r),url=photoSource(cover,'detail');return url?`<button class="ingredient-hero" data-photo-index="0" aria-label="Open photo of ${e(title(r))}"><img src="${e(url)}" alt="${e(title(r))}" decoding="async"></button>`:`<div class="ingredient-hero ingredient-hero-empty ingredient-photo-drop" data-ingredient-photo-drop="${e(r.id)}" ${ingredientTile(r)}>Drop photo here</div>`}
-function carOwnership(r){if(r.status==='past')return r.ownedFrom?`Owned ${dateLabel(r.ownedFrom)}${r.ownedTo?' – '+dateLabel(r.ownedTo):''}`:r.ownedTo?`Owned until ${dateLabel(r.ownedTo)}`:'Previously owned';return r.ownedFrom?`Owned since ${dateLabel(r.ownedFrom)}`:'Currently owned'}
-function carHero(r){const cover=carCover(r),url=photoSource(cover,'detail');return url?`<button class="car-hero" data-photo-index="${r.photos.indexOf(cover)}" aria-label="Open photos of ${e(title(r))}"><img src="${e(url)}" alt="${e(title(r))}" decoding="async"><span class="photo-count">View ${r.photos.length===1?'photo':r.photos.length+' photos'}</span></button>`:''}
-function carGallery(r){return `<div class="car-gallery">${(r.photos||[]).map((photo,index)=>{const url=photoSource(photo,'tiny');return url?`<button class="car-gallery-thumb ${photo===carCover(r)?'is-cover':''}" data-photo-index="${index}" aria-label="View photo ${index+1}${photo===carCover(r)?', cover photo':''}"><img src="${e(url)}" alt="" loading="lazy" decoding="async"></button>`:''}).join('')}</div><button class="ghost" id="addCarPhotos">Add photos</button>`}
-let photoViewerState=null;
-const prefetchedPhotoUrls=new Set();
-function prefetchAdjacentPhotos(record,index){if(!record?.photos?.length||record.photos.length<2)return;const indexes=[(index-1+record.photos.length)%record.photos.length,(index+1)%record.photos.length];const run=()=>{for(const nextIndex of new Set(indexes)){const url=photoSource(record.photos[nextIndex],'lightbox');if(!url||prefetchedPhotoUrls.has(url))continue;prefetchedPhotoUrls.add(url);const image=new Image();image.decoding='async';image.src=url}};if(window.requestIdleCallback)window.requestIdleCallback(run);else window.setTimeout(run,0)}
-function showPhoto(recordId,index=0,recordOverride=null,sourceImage=null){
- const r=recordOverride||get(recordId);if(!r?.photos?.length)return;
- let d=$('#photoViewer');
- if(!d){d=document.createElement('dialog');d.id='photoViewer';d.className='photo-viewer';d.setAttribute('aria-label','Photo gallery');document.body.append(d);
-  d.addEventListener('close',()=>{photoViewerState=null;setTimeout(()=>{if(!d.open)d.replaceChildren()},240)});d.addEventListener('cancel',ev=>{ev.preventDefault();closePhotoViewer()});
-  d.addEventListener('keydown',ev=>{if(ev.key==='ArrowLeft'||ev.key==='ArrowRight'){ev.preventDefault();stepPhoto(ev.key==='ArrowLeft'?-1:1)}});
- }
- photoViewerState={recordId,index,record:recordOverride};const open=()=>{renderPhotoViewer();d.showModal();return d.querySelector('.photo-viewer-stage img')};if(sourceImage?.isConnected&&!d.open)morphPhoto(sourceImage,open,'photo-open');else open();if(!recordOverride)selected=recordId;
+const INGREDIENT_TILES = ["#ff9277", "#ffd064", "#8fd694", "#85c8d8", "#85b9f2", "#c4a0eb"];
+function ingredientTile(item) {
+  const name = String(item.title || "").trim();
+  let hash = 0;
+  for (const c of String(item.id)) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+  return `data-initial="${e(Array.from(name)[0]?.toLocaleUpperCase() || "?")}" style="--tile:${INGREDIENT_TILES[hash % INGREDIENT_TILES.length]}"`;
 }
-function showNestedHubPhoto(note,index,ownerId){const item=hubArray(note,'homeItems').find(entry=>entry.id===ownerId)||hubArray(note,'photoGuides').find(entry=>entry.id===ownerId);if(!item?.photos?.length)return;showPhoto(note.id,index,{id:`${note.id}_${ownerId}`,type:'noteHubPhoto',title:item.title||note.title,photos:item.photos})}
-function stepPhoto(direction){if(!photoViewerState)return;const r=photoViewerState.record||get(photoViewerState.recordId);if(!r?.photos?.length)return;photoViewerState.index=(photoViewerState.index+direction+r.photos.length)%r.photos.length;renderPhotoViewer(direction<0?'previousPhoto':'nextPhoto')}
-// The tapped image and the lightbox image share a view-transition-name for one transition, so the photo grows into place.
-async function morphPhoto(from,update,direction){let to=null;from.style.viewTransitionName='photo';await withViewTransition(direction,async()=>{from.style.viewTransitionName='';to=update();if(to&&inViewTransition()){to.style.viewTransitionName='photo';await Promise.race([to.decode?.().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,300))])}});from.style.viewTransitionName='';if(to)to.style.viewTransitionName=''}
-function closePhotoViewer(){const d=$('#photoViewer'),state=photoViewerState;if(!d?.open)return;const image=d.querySelector('.photo-viewer-stage img'),thumb=state&&!state.record&&state.recordId===selected?$(`#detail [data-photo-index="${state.index}"] img`):null;if(!image||!thumb?.getClientRects().length){d.close();return}image.style.viewTransitionName='photo';withViewTransition('photo-close',()=>{image.style.viewTransitionName='';d.close();thumb.style.viewTransitionName='photo'}).then(()=>{thumb.style.viewTransitionName=''})}
-function renderPhotoViewer(focusId){
- const state=photoViewerState,d=$('#photoViewer');if(!state||!d)return;
- const r=state.record||get(state.recordId);if(!r?.photos?.length||r.deleted){if(d.open)d.close();return}
- state.index=Math.min(state.index,r.photos.length-1);const photo=r.photos[state.index],url=photoSource(photo,'lightbox'),canChooseCover=['car','recipe'].includes(r.type),cover=canChooseCover&&photoKey(entryCover(r))===photoKey(photo);
- d.innerHTML=`<div class="photo-viewer-toolbar"><div>${canChooseCover?(cover?'<span class="cover-badge">Cover Photo</span>':'<button class="primary" id="setCoverPhoto">Set as Cover Photo</button>'):`<span>${e(title(r))}</span>`}</div><button class="text-button" id="closePhoto" aria-label="Close photo gallery">×</button></div><div class="photo-viewer-stage">${url?`<img src="${e(url)}" alt="${e(title(r))}, photo ${state.index+1}">`:'<p>Photo is not available offline yet.</p>'}<button class="photo-arrow previous" id="previousPhoto" aria-label="Previous photo" ${r.photos.length<2?'hidden':''}>&lt;</button><button class="photo-arrow next" id="nextPhoto" aria-label="Next photo" ${r.photos.length<2?'hidden':''}>&gt;</button></div><p class="photo-position" aria-live="polite">${state.index+1} / ${r.photos.length}</p>`;
- $('#closePhoto').onclick=closePhotoViewer;$('#previousPhoto').onclick=()=>stepPhoto(-1);$('#nextPhoto').onclick=()=>stepPhoto(1);
- const currentImage=d.querySelector('.photo-viewer-stage img'),prefetch=()=>prefetchAdjacentPhotos(r,state.index);if(currentImage?.complete&&currentImage.naturalWidth)prefetch();else currentImage?.addEventListener('load',prefetch,{once:true});
- $('#setCoverPhoto')?.addEventListener('click',async ev=>{ev.currentTarget.disabled=true;try{const latest=get(state.recordId);if(!latest||latest.deleted||!latest.photos?.some(p=>photoKey(p)===photoKey(photo)))throw Error('This photo is no longer attached to the entry.');selected=state.recordId;await save({...latest,coverPhotoId:photoKey(photo)});if(photoViewerState===state&&d.open)renderPhotoViewer('closePhoto');toast('Cover photo updated · syncing')}catch(err){toast(err.message);if(photoViewerState===state&&d.open)renderPhotoViewer('setCoverPhoto')}});
- if(focusId)document.getElementById(focusId)?.focus();
+function ingredientCover(r) {
+  return r.photos?.[0];
 }
-function todoSettingsCard(){const schedules=listType('todoSchedule').filter(schedule=>!schedule.cancelledOn);return `<section class="setting-card" style="--band:#e05c68"><h2>To-Do settings</h2><h3>Reminders</h3>${schedules.length?`<div class="setting-reminders">${schedules.map(schedule=>`<div class="setting-reminder"><div><strong>${e(schedule.title)}</strong><span>Every ${schedule.intervalMonths} month${schedule.intervalMonths===1?'':'s'} · Next ${e(dateLabel(nextScheduleDate(schedule)))}</span></div><button class="ghost" data-cancel-schedule="${e(schedule.id)}">Cancel</button></div>`).join('')}</div>`:'<p class="small">No recurring reminders.</p>'}</section>`}
-function renderSettings(){$('#settings').innerHTML=`<div class="setting-grid"><div><section class="setting-card" style="--band:#4c889c"><h2>Account & sync</h2><p>${e(user?.email||'Sign in with your Google account.')}</p><p class="small">${e(lastSyncError||'Red Ridge connects to your red-ridge-d47fa Firebase project.')}</p><button class="primary" id="retryFailed" ${failedOps.length?'':'hidden'}>Retry rejected changes</button><button class="secondary" id="exportRejected" ${failedOps.length?'':'hidden'}>Export rejected changes</button><button class="ghost" id="signOut">Sign out & clear this device</button></section><section class="setting-card" style="--band:#b85f4b"><h2>Cloudinary photos</h2><p>Protected signed uploads are enabled.</p><p class="small">Red Ridge verifies your Firebase account before authorizing each upload. Photos still use standard Cloudinary delivery URLs that can be opened by anyone who obtains the link.</p></section><section class="setting-card" style="--band:#b95443" id="recipeInboxSettings"></section></div><div>${todoSettingsCard()}${deletedCard()}<section class="setting-card" style="--band:#d2a64c"><h2>Backup & restore</h2><p>Quick JSON backups include photo references; complete ZIP backups also include the original image files.</p><p class="small">Entry text is readable in the backup. Keep it somewhere private. Import adds missing entries; existing IDs are kept.</p><button class="primary" id="export">Quick JSON backup</button><button class="secondary" id="exportComplete">Complete ZIP backup</button><button class="secondary" id="import">Import backup</button><input id="importFile" type="file" accept="application/json,.json,.zip,application/zip" hidden><p id="backupStatus" class="small"></p></section><section class="setting-card" style="--band:#4f8791"><h2>Offline & installation</h2><p>${trusted?'Offline saving is enabled on this trusted device.':'Offline saving is off on this device.'}</p><p class="small">${trusted?'Open Red Ridge online once to cache the app and journal. Text changes queue while offline and sync when you reconnect. New photo uploads require a connection.':'Enable it to keep your journal and queued changes through restarts. Use only on your own device.'}</p><button class="secondary" id="offlineToggle">${trusted?'Turn off offline saving':'Enable offline saving'}</button><button class="ghost" id="install">Install Red Ridge</button><p class="small">Notifications are not enabled. Maintenance reminders live in Cars.</p><p class="small" id="swState"></p><p class="small">Red Ridge build ${APP_BUILD}</p></section></div></div>`;
-$('#retryFailed')?.addEventListener('click',async()=>{if(!navigator.onLine){toast('Reconnect before retrying.');return}const ops=failedOps.slice();try{await persist(ops,{waitForServer:true});toast('Rejected changes synced.')}catch(err){toast(err.message)}renderSettings()});$('#exportRejected').onclick=()=>downloadBlob(new Blob([JSON.stringify({app:'red-ridge-recovery',operations:failedOps},null,2)],{type:'application/json'}),'red-ridge-rejected-'+localDate()+'.json');$$('[data-cancel-schedule]').forEach(button=>button.onclick=()=>cancelSchedule(get(button.dataset.cancelSchedule)));$('#signOut').onclick=async()=>{if(pending||failedOps.length||lastSyncError.includes('queued')){toast('Reconnect and wait for your changes to sync before signing out.');return}if(!await ask('Sign out?','Your offline copy will be removed from this device. Your synced journal stays in Firebase.','Sign out'))return;try{recipeInbox.forget();await cloud.signOut();localStorage.removeItem(recoveryKey);clearAllDrafts();location.reload()}catch(err){toast('Close other Red Ridge tabs, then reload to finish clearing this device. '+(err.code||''))}};
-$$('[data-restore-entry]').forEach(button=>button.onclick=()=>restoreDeleted(button.dataset.restoreEntry));$('#export').onclick=exportBackup;$('#exportComplete').onclick=exportCompleteBackup;$('#import').onclick=()=>$('#importFile').click();$('#importFile').onchange=importBackup;$('#offlineToggle').onclick=async()=>{if(pending||failedOps.length){toast('Wait for changes to sync first.');return}if(!await ask(trusted?'Turn off offline saving?':'Enable offline saving?',trusted?'Sign out and clear this device first. You can sign in again without offline saving.':'A copy of your journal will remain on this device. Only enable this on a private device.','Continue'))return;try{recipeInbox.forget();await cloud.signOut();localStorage.removeItem(recoveryKey);clearAllDrafts();localStorage.setItem('red-ridge-trusted',String(!trusted));location.reload()}catch{toast('Close other Red Ridge tabs and try again.')}};$('#install').onclick=install;$('#swState').textContent='Service worker: '+('serviceWorker' in navigator?(navigator.serviceWorker.controller?'active':'ready after the first reload'):'not supported by this browser');recipeInbox.mount($('#recipeInboxSettings'));}
-function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-function buildBackup(){
- if(!loaded||!photoLoaded)throw Error('Wait for entries and photos to finish loading.');
- const legacy=new Map(),all=records.map(r=>structuredClone(r));
- for(const r of all)for(const container of photoContainers(r))container.photos=container.photos.map(photo=>{
-  if(typeof photo==='string'){const stored=photos.get(photo);if(stored)legacy.set(photo,stored);else if(!r.deleted)throw Error('Some legacy photos are not cached. Connect before exporting.');return photo;}
-  if(photo.url?.startsWith('data:image/jpeg;base64,')){legacy.set(photo.id,{id:photo.id,data:photo.url});return photo.id}return photo;
- });
- return {app:'red-ridge',version:1,exportedAt:new Date().toISOString(),records:all,photos:[...legacy.values()]};
+function ingredientHero(r) {
+  const cover = ingredientCover(r),
+    url = photoSource(cover, "detail");
+  return url
+    ? `<button class="ingredient-hero" data-photo-index="0" aria-label="Open photo of ${e(title(r))}"><img src="${e(url)}" alt="${e(title(r))}" decoding="async"></button>`
+    : `<div class="ingredient-hero ingredient-hero-empty ingredient-photo-drop" data-ingredient-photo-drop="${e(r.id)}" ${ingredientTile(r)}>Drop photo here</div>`;
 }
-async function exportBackup(){try{const data=buildBackup();downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'red-ridge-backup-'+localDate()+'.json');toast('Backup exported')}catch(err){toast(err.message)}}
-async function exportCompleteBackup(){
- const button=$('#exportComplete'),status=$('#backupStatus');button.disabled=true;
- try{if(!navigator.onLine)throw Error('Connect to download the original photos.');if(pending||failedOps.length)throw Error('Finish syncing before exporting a complete backup.');
-  const data=buildBackup();await import('./vendor/jszip.min.js');const zip=new window.JSZip(),manifest={},seen=new Map();let count=0,total=0;
-  for(const r of data.records)for(const container of photoContainers(r))for(const photo of container.photos){if(typeof photo==='string'||seen.has(photo.url))continue;
-   status.textContent='Downloading photo '+(++count)+'…';const response=await fetch(photo.url);if(!response.ok)throw Error('Could not download a photo. No complete backup was created.');const blob=await response.blob();total+=blob.size;if(blob.size>MAX_IMAGE_BYTES||total>450*1024*1024)throw Error('Complete backup is too large for this browser; use a JSON backup.');
-   const path='images/'+count;zip.file(path,blob);seen.set(photo.url,path);manifest[path]={url:photo.url,mime:blob.type};
-  }
-  zip.file('journal.json',JSON.stringify(data));zip.file('photo-manifest.json',JSON.stringify(manifest));status.textContent='Packaging complete backup…';downloadBlob(await zip.generateAsync({type:'blob',compression:'STORE'}),'red-ridge-complete-'+localDate()+'.zip');status.textContent='Complete backup exported.';
- }catch(err){status.textContent=err.message;toast(err.message)}finally{button.disabled=false}
+async function install() {
+  if (installPrompt) {
+    await installPrompt.prompt();
+    installPrompt = null;
+  } else toast("Use your browser menu → Install app or Add to Home Screen.");
 }
-async function readBackupFile(file){
- if(!/\.zip$/i.test(file.name)){if(file.size>100*1024*1024)throw Error('Choose a JSON backup smaller than 100 MB.');return {data:validateBackup(JSON.parse(await file.text()))}}
- if(file.size>500*1024*1024)throw Error('Choose a ZIP smaller than 500 MB.');
- await import('./vendor/jszip.min.js');const zip=await window.JSZip.loadAsync(file),journal=zip.file('journal.json'),meta=zip.file('photo-manifest.json');if(!journal||!meta)throw Error('Not a Red Ridge complete backup.');
- const data=validateBackup(JSON.parse(await journal.async('string'))),manifest=JSON.parse(await meta.async('string')),byUrl=new Map();
- for(const [path,item] of Object.entries(manifest)){if(!/^images\/\d+$/.test(path)||!zip.file(path)||!/^image\/(jpeg|png|webp|avif)$/.test(item.mime)||byUrl.has(item.url))throw Error('Invalid photo manifest.');byUrl.set(item.url,{path,mime:item.mime});}
- for(const r of data.records)for(const container of photoContainers(r))for(const photo of container.photos)if(typeof photo!=='string'&&!byUrl.has(photo.url))throw Error('Complete backup is missing a photo.');
- return {data,zip,byUrl};
-}
-async function restoreArchivePhotos(fresh,archive){
- if(!archive.zip)return;const restored=new Map();
- for(const r of fresh)for(const container of photoContainers(r))for(let i=0;i<container.photos.length;i++){const photo=container.photos[i];if(typeof photo==='string')continue;
-  const type=['recipe','ingredient','note','car','maintenance'].includes(r.type)?r.type:'note',key=type+'|'+photo.url;
-  if(!restored.has(key)){const info=archive.byUrl.get(photo.url),bytes=await archive.zip.file(info.path).async('uint8array');if(bytes.length>MAX_IMAGE_BYTES)throw Error('Archived photo is too large.');const blob=new Blob([bytes],{type:info.mime});restored.set(key,await uploadCloudinary({id:photo.id,blob,name:'backup-photo'},type));}
-  container.photos[i]={...restored.get(key),id:photo.id};
- }
-}
-function deletedCard(){const cutoff=Date.now()-30*86400000,items=records.filter(r=>r.deleted&&r.deletedAt&&Date.parse(r.deletedAt)>=cutoff&&!r.scheduleId&&!(r.type==='reminder'&&r.done)&&r.type!=='ingredientTag'&&r.type!=='todoSchedule');return '<section class="setting-card" style="--band:#4f8791"><h2>Recently deleted</h2><p class="small">Recover entries deleted in the last 30 days. Related records must still exist.</p>'+ (items.length?items.map(r=>'<div class="setting-reminder"><div><strong>'+e(r.title)+'</strong><span>'+e(r.type)+'</span></div><button class="ghost" data-restore-entry="'+e(r.id)+'">Restore</button></div>').join(''):'<p class="small">Nothing to restore.</p>')+'</section>'}
-async function restoreDeleted(id){const r=recordTables().byId.get(id);if(!r?.deleted)return;const refs=[r.carId,r.scheduleId,...(r.recipeIngredients||[]).map(x=>x.ingredientId),...(r.tagIds||[])].filter(Boolean);if(refs.some(id=>!get(id)||get(id).deleted)){toast('Restore the related entries first.');return}
- const stamp=new Date().toISOString(),next={...r,deleted:false,updatedAt:stamp};delete next.deletedAt;
- try{await persist([{id,value:next,base:r}],{waitForServer:navigator.onLine});renderSettings();toast('Entry restored')}catch(err){toast(err.message)}
-}
-async function importBackup(ev){const file=ev.target.files[0];if(!file)return;let confirmed=0;try{
- if(!navigator.onLine||!loaded||!photoLoaded||pending||failedOps.length)throw Error('Connect and finish syncing your journal before importing.');
- const archive=await readBackupFile(file),data=archive.data,existing=new Map(records.map(r=>[r.id,r])),fresh=data.records.filter(r=>!existing.has(r.id)),duplicates=data.records.filter(r=>existing.has(r.id)&&equalValue(existing.get(r.id),r)).length,conflicts=data.records.length-fresh.length-duplicates;
- if(!fresh.length){toast('No new entries. Existing entries have been kept.');return}
- if(!await ask('Import preview',fresh.length+' new entries · '+duplicates+' identical · '+conflicts+' existing entries with differences (kept unchanged). Deleted entries remain deleted.','Import'))return;
- await restoreArchivePhotos(fresh,archive);const ids=new Set(fresh.flatMap(legacyPhotoIds)),ops=data.photos.filter(p=>ids.has(p.id)&&!photos.has(p.id)).map(p=>({collection:'photos',id:p.id,value:p,base:null})).concat(fresh.map(r=>({id:r.id,value:r,base:null})));
- for(const batch of splitOperations(ops)){await persist(batch,{waitForServer:true});confirmed+=batch.filter(op=>op.collection!=='photos').length;}
- toast('Imported '+confirmed+' entries · confirmed by Firebase');
- }catch(err){toast((confirmed?'Imported '+confirmed+' entries before stopping. ':'')+err.message)}finally{ev.target.value=''}}
-async function install(){if(installPrompt){await installPrompt.prompt();installPrompt=null}else toast('Use your browser menu → Install app or Add to Home Screen.')}
-window.addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();installPrompt=ev});window.addEventListener('online',()=>{lastSyncError='';syncStatus()});window.addEventListener('offline',syncStatus);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelCategoryPaging()});window.addEventListener('pagehide',()=>cancelCategoryPaging());window.addEventListener('resize',sizeDetailTray);window.addEventListener('resize',placeNavIndicator);window.visualViewport?.addEventListener('resize',sizeDetailTray);
+window.addEventListener("beforeinstallprompt", (ev) => {
+  ev.preventDefault();
+  installPrompt = ev;
+});
+window.addEventListener("online", () => {
+  lastSyncError = "";
+  syncStatus();
+});
+window.addEventListener("offline", syncStatus);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) cancelCategoryPaging();
+});
+window.addEventListener("pagehide", () => cancelCategoryPaging());
+window.addEventListener("resize", sizeDetailTray);
+window.addEventListener("resize", placeNavIndicator);
+window.visualViewport?.addEventListener("resize", sizeDetailTray);
 // Android home-screen shortcuts (manifest "shortcuts") open ./?new=todo|recipe|note once entries have loaded.
-const shortcutKind=new URLSearchParams(location.search).get('new');let pendingShortcut=['todo','recipe','note'].includes(shortcutKind)?shortcutKind:null;if(shortcutKind!==null)history.replaceState(history.state,'',location.pathname+location.hash);
-function openShortcut(){const kind=pendingShortcut;pendingShortcut=null;tab=kind==='todo'?'todos':kind==='note'?'notes':'recipes';if(kind==='recipe')foodView='recipes';filter='all';query='';selected=null;writeViewHistory();render();openEditor(null,kind)}
-setupImageResizer($('#image-tools'));
-const openVideoTools=setupVideoConverter($('#video-tools'));
-$$('[data-media-tool]').forEach(button=>button.onclick=()=>{
- const videos=button.dataset.mediaTool==='videos';
- for(const option of $$('[data-media-tool]'))option.setAttribute('aria-pressed',String(option===button));
- $('#image-tools').hidden=videos;$('#video-tools').hidden=!videos;
- if(videos)openVideoTools();
+const shortcutKind = new URLSearchParams(location.search).get("new");
+let pendingShortcut = ["todo", "recipe", "note"].includes(shortcutKind) ? shortcutKind : null;
+if (shortcutKind !== null) history.replaceState(history.state, "", location.pathname + location.hash);
+function openShortcut() {
+  const kind = pendingShortcut;
+  pendingShortcut = null;
+  tab = kind === "todo" ? "todos" : kind === "note" ? "notes" : "recipes";
+  if (kind === "recipe") foodView = "recipes";
+  filter = "all";
+  query = "";
+  selected = null;
+  writeViewHistory();
+  render();
+  openEditor(null, kind);
+}
+// The image and video tools are only downloaded the first time Tools opens.
+function loadMediaTools() {
+  if (mediaToolsPromise) return mediaToolsPromise;
+  const host = $("#media-tools");
+  host.inert = true;
+  host.setAttribute("aria-busy", "true");
+  mediaToolsPromise = Promise.all([
+    import("./image-resizer.mjs?v=105-dev"),
+    import("./video-converter.mjs?v=105-dev"),
+  ])
+    .then(([{ setupImageResizer }, { setupVideoConverter }]) => {
+      setupImageResizer($("#image-tools"));
+      return setupVideoConverter($("#video-tools"));
+    })
+    .catch((err) => {
+      mediaToolsPromise = null;
+      toast("Tools could not load. Check your connection and try again.");
+      throw err;
+    })
+    .finally(() => {
+      host.inert = false;
+      host.removeAttribute("aria-busy");
+    });
+  return mediaToolsPromise;
+}
+$$("[data-media-tool]").forEach(
+  (button) =>
+    (button.onclick = () => {
+      const videos = button.dataset.mediaTool === "videos";
+      for (const option of $$("[data-media-tool]"))
+        option.setAttribute("aria-pressed", String(option === button));
+      $("#image-tools").hidden = videos;
+      $("#video-tools").hidden = !videos;
+      if (videos)
+        loadMediaTools()
+          .then((openVideoTools) => openVideoTools())
+          .catch(() => {});
+    }),
+);
+$("#undoRecent").onclick = runUndo;
+initializeViewHistory();
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker.register("./sw.js").catch(() => {
+    $("#gateStatus").textContent =
+      "Offline installation is unavailable in this browser. Online use still works.";
+  });
+const recipeInbox = createRecipeInbox({
+  ready: () => !!user && loaded && !!cloud && !lastSyncError && !pending,
+  ingredients,
+  get,
+  persist,
+  date: localDate,
+  notify: toast,
+  account: {
+    acquire: (...args) => cloud.recipeInboxAccount.acquire(...args),
+    renew: (...args) => cloud.recipeInboxAccount.renew(...args),
+    release: (...args) => cloud.recipeInboxAccount.release(...args),
+    configure: (...args) => cloud.recipeInboxAccount.configure(...args),
+  },
+  uploadPhoto: ({ id, url }) => uploadCloudinary({ id, remoteUrl: url }, "recipe"),
 });
-$('#undoRecent').onclick=runUndo;initializeViewHistory();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{$('#gateStatus').textContent='Offline installation is unavailable in this browser. Online use still works.'});
-const recipeInbox=createRecipeInbox({ready:()=>!!user&&loaded&&!!cloud&&!lastSyncError&&!pending,ingredients,get,persist,date:localDate,notify:toast,account:{acquire:(...args)=>cloud.recipeInboxAccount.acquire(...args),renew:(...args)=>cloud.recipeInboxAccount.renew(...args),release:(...args)=>cloud.recipeInboxAccount.release(...args),configure:(...args)=>cloud.recipeInboxAccount.configure(...args)},uploadPhoto:({id,url})=>uploadCloudinary({id,remoteUrl:url},'recipe')});
-let recipeInboxStarted=false;
-function recipeInboxInitialSync(){if(recipeInboxStarted)return;recipeInboxStarted=true;recipeInbox.sync()}
-initCloud().catch(()=>{});
-window.addEventListener('beforeunload',event=>{if((!trusted||recoveryStorageError)&&(failedOps.length||pending)){event.preventDefault();event.returnValue=''}});
+let recipeInboxStarted = false;
+function recipeInboxInitialSync() {
+  if (recipeInboxStarted) return;
+  recipeInboxStarted = true;
+  recipeInbox.sync();
+}
+initCloud().catch(() => {});
+window.addEventListener("beforeunload", (event) => {
+  if ((!trusted || recoveryStorageError) && (failedOps.length || pending)) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
 
-window.redRidgeClipper=createNoteClipper({
- ready:()=>({ready:!!user&&loaded&&!!cloud,code:!clipperAuthResolved?'loading':!user?'auth':!loaded?'loading':'ready',message:!clipperAuthResolved?'Red Ridge is opening…':!user?'Open Red Ridge and sign in, then retry.':!loaded?'Red Ridge is still loading your notes.':''}),
- categories:noteCategories,get,
- save:note=>persist([{id:note.id,value:note}],{waitForServer:true}),
- show:note=>{if(!$('#editor').open){tab='notes';filter='all';query='';selected=note.id;writeViewHistory();render()}toast('Note received from Clipper')}
+window.redRidgeClipper = createNoteClipper({
+  ready: () => ({
+    ready: !!user && loaded && !!cloud,
+    code: !clipperAuthResolved ? "loading" : !user ? "auth" : !loaded ? "loading" : "ready",
+    message: !clipperAuthResolved
+      ? "Red Ridge is opening…"
+      : !user
+        ? "Open Red Ridge and sign in, then retry."
+        : !loaded
+          ? "Red Ridge is still loading your notes."
+          : "",
+  }),
+  categories: noteCategories,
+  get,
+  save: (note) => persist([{ id: note.id, value: note }], { waitForServer: true }),
+  show: (note) => {
+    if (!$("#editor").open) {
+      tab = "notes";
+      filter = "all";
+      query = "";
+      selected = note.id;
+      writeViewHistory();
+      render();
+    }
+    toast("Note received from Clipper");
+  },
 });
+
+// Shared with the feature modules. Modules change view state through these setters, because
+// an imported binding cannot be assigned from another module.
+export function setTab(value) {
+  return (tab = value);
+}
+export function setSelected(value) {
+  return (selected = value);
+}
+export function setFilter(value) {
+  return (filter = value);
+}
+export function setFoodView(value) {
+  return (foodView = value);
+}
+export function setQuery(value) {
+  return (query = value);
+}
+export {
+  $,
+  $$,
+  APP_BUILD,
+  EASE_OUT,
+  MAX_IMAGE_BYTES,
+  NOTE_HUBS,
+  area,
+  ask,
+  cancelScheduledRender,
+  clearAllDrafts,
+  clearDraft,
+  cloud,
+  commitList,
+  compress,
+  dateLabel,
+  entryCover,
+  failedOps,
+  field,
+  filter,
+  get,
+  inViewTransition,
+  ingredientName,
+  install,
+  lastSyncError,
+  latest,
+  listType,
+  loaded,
+  missingNoteHubs,
+  noteCategory,
+  noteKind,
+  noteUpdatedLabel,
+  openEditor,
+  pending,
+  persist,
+  photoKey,
+  photoLoaded,
+  photoSource,
+  photos,
+  readDraft,
+  reading,
+  recipeCategory,
+  recipeCover,
+  recipeInbox,
+  recordTables,
+  records,
+  recoveryKey,
+  reducedMotion,
+  render,
+  renderDetail,
+  renderList,
+  restoreDraft,
+  richArea,
+  save,
+  select,
+  selected,
+  storeDraft,
+  tab,
+  title,
+  toast,
+  trusted,
+  uploadCloudinary,
+  user,
+  withViewTransition,
+  writeViewHistory,
+};
