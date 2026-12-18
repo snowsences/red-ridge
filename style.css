@@ -4911,3 +4911,341 @@ main[data-tab="cars"] .section-label {
     height: 42px;
   }
 }
+
+/* ---- Recipe page ----------------------------------------------------------------------- */
+/* The cover photo runs edge to edge at the top of the panel, with Share and ⋯ floating over
+   it, so the title starts right under the photo instead of below a row of controls. */
+.recipe-page {
+  --pad: 30px;
+  position: relative;
+}
+@media (max-width: 680px) {
+  .recipe-page {
+    --pad: 20px;
+  }
+  main.recipe-detail .detail {
+    padding: 20px;
+  }
+}
+.recipe-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: calc(-0.5 * var(--pad)) calc(-0.5 * var(--pad)) 4px;
+}
+.recipe-toolbar-space {
+  flex: 1;
+}
+.recipe-tool {
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #ffffff12;
+  color: var(--ink);
+}
+.recipe-tool svg {
+  width: 20px;
+  height: 20px;
+}
+.recipe-tool.mobile-back {
+  display: none;
+}
+@media (max-width: 680px) {
+  .recipe-tool.mobile-back {
+    display: grid;
+  }
+}
+@media (hover: hover) {
+  .recipe-tool:hover {
+    background: #ffffff24;
+  }
+}
+.recipe-page.has-photo .recipe-toolbar {
+  position: absolute;
+  z-index: 2;
+  /* The photo's negative top margin pulls this whole block up to the panel edge. */
+  top: 12px;
+  left: calc(12px - var(--pad));
+  right: calc(12px - var(--pad));
+  margin: 0;
+  pointer-events: none;
+}
+.recipe-page.has-photo .recipe-tool {
+  pointer-events: auto;
+  background: #111a21a8;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+main.recipe-detail .detail > .recipe-page > .photos {
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 20px;
+  padding: 0 var(--pad);
+  gap: 8px;
+}
+main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child {
+  margin: 0 calc(-1 * var(--pad));
+  width: calc(100% + 2 * var(--pad));
+}
+main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child img {
+  border-radius: 0;
+  max-height: 62vh;
+  object-fit: cover;
+}
+.recipe-page .detail-head h2 {
+  margin: 0;
+  font-size: clamp(26px, 6.4vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.recipe-page .inline-edit-form {
+  width: 100%;
+}
+.recipe-page .inline-edit-form input {
+  flex: 1;
+  min-width: 0;
+}
+.recipe-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 8px 0 22px !important;
+  font-size: 15px;
+}
+.recipe-meta span + span::before {
+  content: "·";
+  margin: 0 8px;
+  opacity: 0.6;
+}
+
+/* Ingredients: one control on the heading row, quiet rows below. */
+.recipe-ingredients {
+  margin: 0 0 8px;
+}
+.recipe-ingredients .recipe-scale-head {
+  margin: 0 0 10px;
+  flex-wrap: nowrap;
+}
+.scale-stepper,
+.scale-segments {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-radius: 999px;
+  background: #ffffff10;
+  padding: 3px;
+}
+.scale-stepper button,
+.scale-segments button {
+  min-height: 38px;
+  min-width: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 500;
+}
+.scale-stepper button {
+  padding: 0;
+}
+.scale-segments button[aria-pressed="true"] {
+  background: var(--tab);
+  color: #17242d;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .scale-stepper button:hover,
+  .scale-segments button:not([aria-pressed="true"]):hover {
+    background: #ffffff1c;
+  }
+}
+.scale-stepper label {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.scale-stepper input {
+  width: 3.2ch;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.scale-stepper input:focus {
+  outline: 2px solid #ffde91;
+  outline-offset: 2px;
+}
+.scale-status {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.scale-status .text-button {
+  padding: 0 0 0 4px;
+  min-height: 0;
+  font-size: inherit;
+  color: var(--tab);
+  font-weight: 600;
+}
+.recipe-ingredients .recipe-ingredients-reading {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: block;
+  border-top: 1px solid var(--line);
+}
+.recipe-ingredients .recipe-ingredient-reading {
+  display: block;
+  padding: 11px 0;
+  line-height: 1.4;
+  border-bottom: 1px solid var(--line);
+}
+.recipe-ingredients .ingredient-amount {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  transition: color 0.2s;
+}
+.recipe-ingredients.scaled .ingredient-amount {
+  color: var(--tab);
+}
+.recipe-ingredients .ingredient-link {
+  display: inline;
+  font-size: 16px;
+  font-weight: 400;
+  text-decoration: none;
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .recipe-ingredients .ingredient-link:hover {
+    text-decoration: underline;
+    text-decoration-color: #ffffff60;
+    text-underline-offset: 3px;
+  }
+}
+.recipe-ingredients .ingredient-notes {
+  display: block;
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* Method heading link into Cooking Mode. */
+.method-head .cook-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff10;
+  color: var(--tab);
+  font-size: 14px;
+  font-weight: 500;
+}
+.method-head .cook-launch svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Bottom bar: cooking is the main job here; delete lives in the ⋯ menu. */
+.recipe-actions {
+  flex-wrap: nowrap;
+}
+.recipe-actions .cook-start {
+  flex: 1;
+  justify-content: center;
+  max-width: 320px;
+}
+.recipe-actions .cook-start svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ⋯ menu */
+.recipe-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  width: max-content;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  border: 1px solid #ffffff1c;
+  border-radius: 14px;
+  background: #2a3f4b;
+  color: var(--ink);
+  box-shadow: 0 14px 40px #0008;
+}
+.recipe-menu::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.recipe-menu [role="menu"] {
+  display: grid;
+}
+.recipe-menu [data-menu] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+.recipe-menu [data-menu]:hover,
+.recipe-menu [data-menu]:focus-visible {
+  background: #ffffff14;
+  outline: none;
+}
+.recipe-menu .danger-item {
+  color: #ff9a8a;
+}
+
+/* Phone: the recipe panel fills the screen above the tab bar, and short recipes keep their
+   buttons at the bottom instead of floating mid-screen above an empty band. */
+@media (max-width: 680px) {
+  main.recipe-detail .workspace.show-detail .detail {
+    min-height: calc(100dvh - 62px - env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+  }
+  main.recipe-detail .detail > .recipe-page {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  main.recipe-detail .detail > .recipe-page > .recipe-actions {
+    margin-top: auto;
+  }
+}
+@media (min-width: 681px) {
+  /* The desktop panel is short, so the cover is cropped to a banner; tap it for the full photo. */
+  main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child img {
+    max-height: min(40vh, 320px);
+  }
+}

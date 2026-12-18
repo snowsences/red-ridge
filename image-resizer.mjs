@@ -1,4 +1,4 @@
-import { escapeHTML } from "./core.mjs?v=105-cooking-mode";
+import { escapeHTML } from "./core.mjs?v=106-recipe-page";
 
 const extensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const inputTypes = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };

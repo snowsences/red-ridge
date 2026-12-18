@@ -481,7 +481,22 @@ function formatQuantity(n) {
     if (top > 0 && top < den && Math.abs(rest - top / den) < 1e-7)
       return (whole ? whole + " " : "") + top + "/" + den;
   }
-  return String(Math.round(n * 1000) / 1000);
+  // Not an exact fraction (scaling 9 servings to 10, say): round to a kitchen-friendly amount,
+  // whole numbers for big quantities and halves, quarters, thirds or eighths below 10.
+  if (n >= 20) return String(Math.round(n));
+  for (const den of n >= 10 ? [1, 2] : [1, 2, 4, 3, 8]) {
+    const near = Math.round(n * den) / den,
+      err = Math.abs(n - near);
+    if (near > 0 && (err / n <= 0.03 || err <= 1 / 32)) {
+      const whole = Math.floor(near + 1e-9),
+        top = Math.round((near - whole) * den);
+      if (!top) return String(whole);
+      const g = (x, y) => (y ? g(y, x % y) : x),
+        d = g(top, den);
+      return (whole ? whole + " " : "") + top / d + "/" + den / d;
+    }
+  }
+  return String(Math.round(n * 100) / 100);
 }
 export function scaleIngredientAmount(value, factor) {
   const original = String(value ?? "");

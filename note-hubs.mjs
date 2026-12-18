@@ -37,11 +37,11 @@ import {
   toast,
   uploadCloudinary,
   writeViewHistory,
-} from "./app.js?v=105-cooking-mode";
-import { escapeHTML as e, linkify, localDate, stablePackingId } from "./core.mjs?v=105-cooking-mode";
-import { showNestedHubPhoto } from "./photo-viewer.mjs?v=105-cooking-mode";
-import { bindRichEditors, linkifyRichHTML, sanitizeRichHTML } from "./rich-text.mjs?v=105-cooking-mode";
-import { TODO_MOTION } from "./todos.mjs?v=105-cooking-mode";
+} from "./app.js?v=106-recipe-page";
+import { escapeHTML as e, linkify, localDate, stablePackingId } from "./core.mjs?v=106-recipe-page";
+import { showNestedHubPhoto } from "./photo-viewer.mjs?v=106-recipe-page";
+import { bindRichEditors, linkifyRichHTML, sanitizeRichHTML } from "./rich-text.mjs?v=106-recipe-page";
+import { TODO_MOTION } from "./todos.mjs?v=106-recipe-page";
 const hubViewState = new Map();
 const hubArray = (note, key) => (Array.isArray(note?.[key]) ? note[key] : []);
 const hubState = (note) => {

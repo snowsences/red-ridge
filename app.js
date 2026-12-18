@@ -1,4 +1,4 @@
-import { createNoteClipper } from "./note-clipper.mjs?v=105-cooking-mode";
+import { createNoteClipper } from "./note-clipper.mjs?v=106-recipe-page";
 import {
   DEFAULT_CONFIG,
   PALETTES,
@@ -20,8 +20,8 @@ import {
   odometerHistory,
   snoozedTodoDate,
   shiftDate,
-} from "./core.mjs?v=105-cooking-mode";
-import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=105-cooking-mode";
+} from "./core.mjs?v=106-recipe-page";
+import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=106-recipe-page";
 import {
   carCover,
   carGallery,
@@ -30,9 +30,9 @@ import {
   editOdometer,
   maintenanceHistoryLabel,
   odometerMarkup,
-} from "./cars.mjs?v=105-cooking-mode";
-import { noteCardColor, recipeCardColor } from "./colors.mjs?v=105-cooking-mode";
-import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=105-cooking-mode";
+} from "./cars.mjs?v=106-recipe-page";
+import { noteCardColor, recipeCardColor } from "./colors.mjs?v=106-recipe-page";
+import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=106-recipe-page";
 import {
   bindNoteHubActions,
   hubArray,
@@ -40,17 +40,17 @@ import {
   hubViewState,
   openNoteCreator,
   renderNoteHub,
-} from "./note-hubs.mjs?v=105-cooking-mode";
-import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=105-cooking-mode";
-import { showPhoto } from "./photo-viewer.mjs?v=105-cooking-mode";
-import { shareRecipeCard } from "./recipe-share.mjs?v=105-cooking-mode";
+} from "./note-hubs.mjs?v=106-recipe-page";
+import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=106-recipe-page";
+import { showPhoto } from "./photo-viewer.mjs?v=106-recipe-page";
+import { shareRecipeCard } from "./recipe-share.mjs?v=106-recipe-page";
 import {
   bindRichEditors,
   linkifyRichHTML,
   plainRichText,
   sanitizeRichHTML,
-} from "./rich-text.mjs?v=105-cooking-mode";
-import { renderSettings } from "./settings.mjs?v=105-cooking-mode";
+} from "./rich-text.mjs?v=106-recipe-page";
+import { renderSettings } from "./settings.mjs?v=106-recipe-page";
 import {
   bindTodoPullClear,
   cancelSchedule,
@@ -62,8 +62,8 @@ import {
   setTodoDone,
   shortTodoDate,
   updateTodoBadge,
-} from "./todos.mjs?v=105-cooking-mode";
-const APP_BUILD = "105-cooking-mode";
+} from "./todos.mjs?v=106-recipe-page";
+const APP_BUILD = "106-recipe-page";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 function settleCachedPhotos(root) {
@@ -654,7 +654,7 @@ async function initCloud() {
   if (cloudPromise) return cloudPromise;
   cloudPromise = (async () => {
     try {
-      const { connect } = await import("./cloud.js?v=105-cooking-mode");
+      const { connect } = await import("./cloud.js?v=106-recipe-page");
       const config = DEFAULT_CONFIG;
       cloud = await connect(config, trusted, {
         auth(u) {
@@ -1626,18 +1626,75 @@ function reading(label, text, formatted = false) {
     : "";
 }
 const recipeScales = new Map();
+// Android has a system Back gesture and button, so the on-screen Back link is left out there.
+const HAS_SYSTEM_BACK = /Android/i.test(navigator.userAgent);
+const smallIcon = (path) =>
+  `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+const SMALL_ICONS = {
+  minus: smallIcon('<path d="M6 12h12"/>'),
+  plus: smallIcon('<path d="M12 6v12M6 12h12"/>'),
+  back: smallIcon('<path d="m15 5-7 7 7 7"/>'),
+  more: smallIcon(
+    '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
+  ),
+  pencil: smallIcon('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>'),
+  trash: smallIcon('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  cook: smallIcon(
+    '<path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2z"/><path d="M8 4c0 1.5 1 1.5 1 3M12 4c0 1.5 1 1.5 1 3M16 4c0 1.5 1 1.5 1 3"/>',
+  ),
+};
+// Small menu for less frequent recipe actions (rename, delete), anchored to the ⋯ button.
+function openRecipeMenu(recipe, anchor) {
+  $("#recipeMenu")?.remove();
+  const menu = document.createElement("dialog");
+  menu.id = "recipeMenu";
+  menu.className = "recipe-menu";
+  menu.innerHTML = `<div role="menu" aria-label="Recipe actions"><button type="button" role="menuitem" data-menu="rename">${SMALL_ICONS.pencil}<span>Rename</span></button><button type="button" role="menuitem" class="danger-item" data-menu="delete">${SMALL_ICONS.trash}<span>Delete recipe</span></button><button type="button" hidden data-close>Close</button></div>`;
+  $("#confirm").before(menu);
+  const box = anchor.getBoundingClientRect();
+  menu.style.top = `${Math.round(box.bottom + 6)}px`;
+  menu.style.right = `${Math.max(8, Math.round(window.innerWidth - box.right))}px`;
+  const close = () => {
+    if (menu.open) menu.close();
+    menu.remove();
+    anchor.focus({ preventScroll: true });
+  };
+  menu.querySelector("[data-close]").onclick = close;
+  menu.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
+  });
+  menu.addEventListener("click", (event) => {
+    const item = event.target.closest("[data-menu]");
+    if (!item) {
+      if (event.target === menu) close();
+      return;
+    }
+    close();
+    if (item.dataset.menu === "rename") inlineTitle(recipe);
+    else removeRecord(recipe);
+  });
+  menu.showModal();
+  menu.querySelector("[data-menu]").focus();
+}
 // The method as a numbered list, matching the step numbers Cooking Mode shows.
 function methodMarkup(recipe) {
   const steps = recipeSteps(recipe);
   if (steps.length < 2) return reading("Method", recipe.method, recipe.richText);
-  return `<div class="method-head"><h3>Method</h3><button type="button" class="ghost cook-launch" data-start-cooking>Cooking mode</button></div><ol class="reading method-steps ${recipe.richText ? "rich-reading" : ""}">${steps.map((step) => `<li>${recipe.richText ? linkifyRichHTML(step.html) : step.html}</li>`).join("")}</ol>`;
+  return `<div class="method-head"><h3>Method</h3><button type="button" class="cook-launch" data-start-cooking>${SMALL_ICONS.cook}<span>Cooking mode</span></button></div><ol class="reading method-steps ${recipe.richText ? "rich-reading" : ""}">${steps.map((step) => `<li>${recipe.richText ? linkifyRichHTML(step.html) : step.html}</li>`).join("")}</ol>`;
 }
+const RECIPE_MULTIPLIERS = [0.5, 1, 2, 3];
+const multiplierLabel = (factor) => `${factor === 0.5 ? "½" : Math.round(factor * 100) / 100}×`;
 function recipeIngredientsMarkup(recipe) {
   const rows = recipe.recipeIngredients || [];
   if (!rows.length) return "";
   const base = Number(recipe.servings) || 0,
     scale = recipeScales.get(recipe.id) || 1;
-  return `<div class="recipe-scale-head"><h3>Ingredients</h3><div class="recipe-scale-controls"><button class="ghost" data-scale="0.5">½×</button><button class="ghost" data-scale="1">1×</button><button class="ghost" data-scale="2">2×</button><label>${base ? "Servings" : "Multiplier"} <input id="recipeScale" type="number" min="0.1" max="1000" step="any" value="${e(base ? base * scale : scale)}"></label></div></div><p class="small recipe-scale-hint">Amounts are scaled for viewing only. Unstructured ingredients and instructions stay unchanged.</p><div class="recipe-ingredients-reading">${rows.map((item) => `<div class="recipe-ingredient-reading"><span class="ingredient-amount" data-original-amount="${e(item.amount || "")}">${e(scaleIngredientAmount(item.amount, scale))}</span><button type="button" class="ingredient-link" data-ingredient-link="${e(item.ingredientId)}">${e(ingredientName(item.ingredientId))}</button><span class="ingredient-notes">${e(item.notes || "")}</span></div>`).join("")}</div>`;
+  // Recipes with a serving count get a − / + stepper; the rest get fixed multipliers.
+  const control = base
+    ? `<div class="scale-stepper" role="group" aria-label="Servings"><button type="button" data-scale-step="-1" aria-label="Fewer servings">${SMALL_ICONS.minus}</button><label><input id="recipeScale" inputmode="decimal" autocomplete="off" aria-label="Servings" value="${e(Math.round(base * scale * 100) / 100)}"><span>servings</span></label><button type="button" data-scale-step="1" aria-label="More servings">${SMALL_ICONS.plus}</button></div>`
+    : `<div class="scale-segments" role="group" aria-label="Recipe amount">${RECIPE_MULTIPLIERS.map((m) => `<button type="button" data-scale="${m}" aria-pressed="${m === scale}">${multiplierLabel(m)}</button>`).join("")}</div>`;
+  return `<section class="recipe-ingredients" aria-labelledby="recipeIngredientsTitle"><div class="recipe-scale-head"><h3 id="recipeIngredientsTitle">Ingredients</h3>${control}</div><p class="scale-status" aria-live="polite" hidden></p><ul class="recipe-ingredients-reading">${rows.map((item) => `<li class="recipe-ingredient-reading"><span class="ingredient-amount" data-original-amount="${e(item.amount || "")}">${e(scaleIngredientAmount(item.amount, scale))}</span> <button type="button" class="ingredient-link" data-ingredient-link="${e(item.ingredientId)}">${e(ingredientName(item.ingredientId))}</button>${item.notes ? `<span class="ingredient-notes">${e(item.notes)}</span>` : ""}</li>`).join("")}</ul></section>`;
 }
 function ingredientDetailMarkup(item) {
   const tags = ingredientTagNames(item),
@@ -1685,22 +1742,51 @@ function sizeDetailTray() {
   detail.style.setProperty("--detail-max-height", `${available}px`);
 }
 function bindRecipeScaling(recipe) {
-  const input = $("#recipeScale");
-  if (!input) return;
-  const base = Number(recipe.servings) || 0,
-    update = (factor) => {
-      if (!Number.isFinite(factor) || factor <= 0 || factor > 1000) return;
-      recipeScales.set(recipe.id, factor);
-      input.value = base ? Math.round(base * factor * 1000) / 1000 : factor;
-      $$("#detail [data-original-amount]").forEach(
-        (el) => (el.textContent = scaleIngredientAmount(el.dataset.originalAmount, factor)),
-      );
-      $$("#detail [data-scale]").forEach((b) =>
-        b.classList.toggle("active", Number(b.dataset.scale) === factor),
-      );
+  const section = $("#detail .recipe-ingredients");
+  if (!section) return;
+  const input = $("#recipeScale"),
+    status = section.querySelector(".scale-status"),
+    base = Number(recipe.servings) || 0;
+  const update = (factor) => {
+    if (!Number.isFinite(factor) || factor <= 0 || factor > 1000) return;
+    recipeScales.set(recipe.id, factor);
+    const scaled = factor !== 1;
+    if (input) input.value = Math.round(base * factor * 100) / 100;
+    section.classList.toggle("scaled", scaled);
+    $$("#detail [data-original-amount]").forEach(
+      (el) => (el.textContent = scaleIngredientAmount(el.dataset.originalAmount, factor)),
+    );
+    section
+      .querySelectorAll("[data-scale]")
+      .forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.scale) === factor)));
+    status.hidden = !scaled;
+    status.innerHTML = scaled
+      ? `${base ? `Scaled from ${e(base)} servings` : `Showing ${e(multiplierLabel(factor))} amounts`}. Amounts written in the method stay as they are. <button type="button" class="text-button" data-scale-reset>Reset</button>`
+      : "";
+  };
+  section.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-scale],[data-scale-step],[data-scale-reset]");
+    if (!button) return;
+    if (button.dataset.scaleReset !== undefined) return update(1);
+    if (button.dataset.scale) return update(Number(button.dataset.scale));
+    const current = Math.round(base * (recipeScales.get(recipe.id) || 1));
+    update(Math.max(1, current + Number(button.dataset.scaleStep)) / base);
+  });
+  if (input) {
+    const commit = () => {
+      const value = Number(String(input.value).replace(",", "."));
+      if (value > 0) update(value / base);
+      else update(recipeScales.get(recipe.id) || 1);
     };
-  $$("#detail [data-scale]").forEach((b) => (b.onclick = () => update(Number(b.dataset.scale))));
-  input.onchange = () => update(Number(input.value) / (base || 1));
+    input.onchange = commit;
+    input.onkeydown = (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        input.blur();
+      }
+    };
+    input.onfocus = () => input.select();
+  }
   update(recipeScales.get(recipe.id) || 1);
 }
 function inlineTitle(record) {
@@ -1773,7 +1859,17 @@ function renderDetail() {
   );
   let body = "";
   if (r.type === "recipe") {
-    body = `<p class="sub">${e(recipeCategory(r))} · ${e(dateLabel(r.date))}</p>${photoMarkup(r.photos, r.coverPhotoId)}${recipeIngredientsMarkup(r)}${reading(r.recipeIngredients?.length ? "Legacy ingredients" : "Ingredients", r.ingredients, r.richText)}${methodMarkup(r)}${reading("Notes", r.body, r.richText)}`;
+    const servings = Number(r.servings) || 0;
+    body = `${photoMarkup(r.photos, r.coverPhotoId)}<div class="detail-head"><h2>${e(title(r))}</h2></div><p class="sub recipe-meta">${[
+      recipeCategory(r),
+      servings ? `${servings} ${servings === 1 ? "serving" : "servings"}` : "",
+      dateLabel(r.date),
+    ]
+      .filter(Boolean)
+      .map((part) => `<span>${e(part)}</span>`)
+      .join(
+        "",
+      )}</p>${recipeIngredientsMarkup(r)}${reading(r.recipeIngredients?.length ? "Legacy ingredients" : "Ingredients", r.ingredients, r.richText)}${methodMarkup(r)}${reading("Notes", r.body, r.richText)}`;
   } else if (r.type === "ingredient") {
     body = ingredientDetailMarkup(r);
   } else if (r.type === "note") {
@@ -1799,9 +1895,13 @@ function renderDetail() {
   const hub = isNoteHub(r),
     detailActions = hub
       ? ""
-      : `<div class="detail-actions">${r.type === "recipe" && r.method ? '<button class="primary cook-start" data-start-cooking>Start cooking</button>' : ""}<button class="secondary" id="editEntry">Edit</button>${r.type === "ingredient" ? '<button class="ghost" id="mergeIngredient">Merge</button>' : ""}${r.type === "note" ? `<button class="ghost" id="pinNote">${r.pinned ? "Unpin" : "Pin note"}</button>` : ""}<button class="danger" id="deleteEntry">Delete</button></div>`;
+      : r.type === "recipe"
+        ? `<div class="detail-actions recipe-actions">${r.method ? `<button class="primary cook-start" data-start-cooking>${SMALL_ICONS.cook}<span>Start cooking</span></button>` : ""}<button class="secondary" id="editEntry">Edit recipe</button></div>`
+        : `<div class="detail-actions"><button class="secondary" id="editEntry">Edit</button>${r.type === "ingredient" ? '<button class="ghost" id="mergeIngredient">Merge</button>' : ""}${r.type === "note" ? `<button class="ghost" id="pinNote">${r.pinned ? "Unpin" : "Pin note"}</button>` : ""}<button class="danger" id="deleteEntry">Delete</button></div>`;
   $("#detail").innerHTML =
-    `${hero}<div class="${r.type === "car" ? "car-content" : r.type === "ingredient" ? "ingredient-content" : "entry-content"}"><button class="text-button mobile-back" id="back">‹ Back</button><div class="detail-head"><h2>${e(title(r))}</h2>${!hub && r.type !== "ingredient" ? '<button class="ghost inline-title-button" id="inlineTitle" title="Edit title">Edit name</button>' : ""}${detailHeadAction}</div>${body}${detailActions}</div>`;
+    r.type === "recipe"
+      ? `<div class="entry-content recipe-page ${recipeCover(r) ? "has-photo" : "no-photo"}"><div class="recipe-toolbar">${HAS_SYSTEM_BACK ? "" : `<button type="button" class="recipe-tool mobile-back" id="back" aria-label="Back">${SMALL_ICONS.back}</button>`}<span class="recipe-toolbar-space"></span><button type="button" class="recipe-tool" id="shareRecipe" aria-label="Share recipe">${icon("share")}</button><button type="button" class="recipe-tool" id="recipeMore" aria-label="More recipe actions" aria-haspopup="menu">${SMALL_ICONS.more}</button></div>${body}${detailActions}</div>`
+      : `${hero}<div class="${r.type === "car" ? "car-content" : r.type === "ingredient" ? "ingredient-content" : "entry-content"}">${HAS_SYSTEM_BACK ? "" : '<button class="text-button mobile-back" id="back">‹ Back</button>'}<div class="detail-head"><h2>${e(title(r))}</h2>${!hub && r.type !== "ingredient" ? '<button class="ghost inline-title-button" id="inlineTitle" title="Edit title">Edit name</button>' : ""}${detailHeadAction}</div>${body}${detailActions}</div>`;
   $("#inlineTitle")?.addEventListener("click", () => inlineTitle(r));
   settleCachedPhotos($("#detail"));
   if (r.type === "recipe") bindRecipeScaling(r);
@@ -1811,7 +1911,8 @@ function renderDetail() {
     openEditor(r);
     $("#photoInput")?.click();
   });
-  $("#back").onclick = appBack;
+  $("#back")?.addEventListener("click", appBack);
+  $("#recipeMore")?.addEventListener("click", (event) => openRecipeMenu(r, event.currentTarget));
   $("#editEntry")?.addEventListener("click", () => openEditor(r));
   $("#shareRecipe")?.addEventListener("click", () => shareRecipeCard(r));
   $$("#detail [data-start-cooking]").forEach((button) => (button.onclick = () => openCookingMode(r)));
@@ -3216,8 +3317,8 @@ function loadMediaTools() {
   host.inert = true;
   host.setAttribute("aria-busy", "true");
   mediaToolsPromise = Promise.all([
-    import("./image-resizer.mjs?v=105-cooking-mode"),
-    import("./video-converter.mjs?v=105-cooking-mode"),
+    import("./image-resizer.mjs?v=106-recipe-page"),
+    import("./video-converter.mjs?v=106-recipe-page"),
   ])
     .then(([{ setupImageResizer }, { setupVideoConverter }]) => {
       setupImageResizer($("#image-tools"));
