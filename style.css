@@ -5111,26 +5111,24 @@ main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child img 
   display: block;
   border-top: 1px solid var(--line);
 }
+/* Name first and bold on the left; the amount is lighter and right-aligned, so the eye
+   lands on the ingredient and only then moves across to how much. */
 .recipe-ingredients .recipe-ingredient-reading {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 16px;
+  align-items: baseline;
   padding: 11px 0;
-  line-height: 1.4;
+  line-height: 1.35;
   border-bottom: 1px solid var(--line);
 }
-.recipe-ingredients .ingredient-amount {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  transition: color 0.2s;
-}
-.recipe-ingredients.scaled .ingredient-amount {
-  color: var(--tab);
-}
 .recipe-ingredients .ingredient-link {
+  grid-column: 1;
+  justify-self: start;
   display: inline;
-  font-size: 16px;
-  font-weight: 400;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: left;
   text-decoration: none;
   color: var(--ink);
 }
@@ -5141,9 +5139,25 @@ main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child img 
     text-underline-offset: 3px;
   }
 }
+.recipe-ingredients .ingredient-amount {
+  grid-column: 2;
+  grid-row: 1;
+  max-width: 11em;
+  justify-self: end;
+  text-align: right;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  transition: color 0.2s;
+}
+.recipe-ingredients.scaled .ingredient-amount {
+  color: var(--tab);
+}
 .recipe-ingredients .ingredient-notes {
+  grid-column: 1 / -1;
   display: block;
-  margin-top: 2px;
+  margin-top: 3px;
   font-size: 13.5px;
   line-height: 1.4;
   color: var(--muted);

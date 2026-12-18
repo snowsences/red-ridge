@@ -1,4 +1,4 @@
-import { createNoteClipper } from "./note-clipper.mjs?v=106-recipe-page";
+import { createNoteClipper } from "./note-clipper.mjs?v=107-ingredient-rows";
 import {
   DEFAULT_CONFIG,
   PALETTES,
@@ -20,8 +20,8 @@ import {
   odometerHistory,
   snoozedTodoDate,
   shiftDate,
-} from "./core.mjs?v=106-recipe-page";
-import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=106-recipe-page";
+} from "./core.mjs?v=107-ingredient-rows";
+import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=107-ingredient-rows";
 import {
   carCover,
   carGallery,
@@ -30,9 +30,9 @@ import {
   editOdometer,
   maintenanceHistoryLabel,
   odometerMarkup,
-} from "./cars.mjs?v=106-recipe-page";
-import { noteCardColor, recipeCardColor } from "./colors.mjs?v=106-recipe-page";
-import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=106-recipe-page";
+} from "./cars.mjs?v=107-ingredient-rows";
+import { noteCardColor, recipeCardColor } from "./colors.mjs?v=107-ingredient-rows";
+import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=107-ingredient-rows";
 import {
   bindNoteHubActions,
   hubArray,
@@ -40,17 +40,17 @@ import {
   hubViewState,
   openNoteCreator,
   renderNoteHub,
-} from "./note-hubs.mjs?v=106-recipe-page";
-import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=106-recipe-page";
-import { showPhoto } from "./photo-viewer.mjs?v=106-recipe-page";
-import { shareRecipeCard } from "./recipe-share.mjs?v=106-recipe-page";
+} from "./note-hubs.mjs?v=107-ingredient-rows";
+import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=107-ingredient-rows";
+import { showPhoto } from "./photo-viewer.mjs?v=107-ingredient-rows";
+import { shareRecipeCard } from "./recipe-share.mjs?v=107-ingredient-rows";
 import {
   bindRichEditors,
   linkifyRichHTML,
   plainRichText,
   sanitizeRichHTML,
-} from "./rich-text.mjs?v=106-recipe-page";
-import { renderSettings } from "./settings.mjs?v=106-recipe-page";
+} from "./rich-text.mjs?v=107-ingredient-rows";
+import { renderSettings } from "./settings.mjs?v=107-ingredient-rows";
 import {
   bindTodoPullClear,
   cancelSchedule,
@@ -62,8 +62,8 @@ import {
   setTodoDone,
   shortTodoDate,
   updateTodoBadge,
-} from "./todos.mjs?v=106-recipe-page";
-const APP_BUILD = "106-recipe-page";
+} from "./todos.mjs?v=107-ingredient-rows";
+const APP_BUILD = "107-ingredient-rows";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 function settleCachedPhotos(root) {
@@ -654,7 +654,7 @@ async function initCloud() {
   if (cloudPromise) return cloudPromise;
   cloudPromise = (async () => {
     try {
-      const { connect } = await import("./cloud.js?v=106-recipe-page");
+      const { connect } = await import("./cloud.js?v=107-ingredient-rows");
       const config = DEFAULT_CONFIG;
       cloud = await connect(config, trusted, {
         auth(u) {
@@ -1694,7 +1694,7 @@ function recipeIngredientsMarkup(recipe) {
   const control = base
     ? `<div class="scale-stepper" role="group" aria-label="Servings"><button type="button" data-scale-step="-1" aria-label="Fewer servings">${SMALL_ICONS.minus}</button><label><input id="recipeScale" inputmode="decimal" autocomplete="off" aria-label="Servings" value="${e(Math.round(base * scale * 100) / 100)}"><span>servings</span></label><button type="button" data-scale-step="1" aria-label="More servings">${SMALL_ICONS.plus}</button></div>`
     : `<div class="scale-segments" role="group" aria-label="Recipe amount">${RECIPE_MULTIPLIERS.map((m) => `<button type="button" data-scale="${m}" aria-pressed="${m === scale}">${multiplierLabel(m)}</button>`).join("")}</div>`;
-  return `<section class="recipe-ingredients" aria-labelledby="recipeIngredientsTitle"><div class="recipe-scale-head"><h3 id="recipeIngredientsTitle">Ingredients</h3>${control}</div><p class="scale-status" aria-live="polite" hidden></p><ul class="recipe-ingredients-reading">${rows.map((item) => `<li class="recipe-ingredient-reading"><span class="ingredient-amount" data-original-amount="${e(item.amount || "")}">${e(scaleIngredientAmount(item.amount, scale))}</span> <button type="button" class="ingredient-link" data-ingredient-link="${e(item.ingredientId)}">${e(ingredientName(item.ingredientId))}</button>${item.notes ? `<span class="ingredient-notes">${e(item.notes)}</span>` : ""}</li>`).join("")}</ul></section>`;
+  return `<section class="recipe-ingredients" aria-labelledby="recipeIngredientsTitle"><div class="recipe-scale-head"><h3 id="recipeIngredientsTitle">Ingredients</h3>${control}</div><p class="scale-status" aria-live="polite" hidden></p><ul class="recipe-ingredients-reading">${rows.map((item) => `<li class="recipe-ingredient-reading"><button type="button" class="ingredient-link" data-ingredient-link="${e(item.ingredientId)}">${e(ingredientName(item.ingredientId))}</button> <span class="ingredient-amount" data-original-amount="${e(item.amount || "")}">${e(scaleIngredientAmount(item.amount, scale))}</span>${item.notes ? `<span class="ingredient-notes">${e(item.notes)}</span>` : ""}</li>`).join("")}</ul></section>`;
 }
 function ingredientDetailMarkup(item) {
   const tags = ingredientTagNames(item),
@@ -3317,8 +3317,8 @@ function loadMediaTools() {
   host.inert = true;
   host.setAttribute("aria-busy", "true");
   mediaToolsPromise = Promise.all([
-    import("./image-resizer.mjs?v=106-recipe-page"),
-    import("./video-converter.mjs?v=106-recipe-page"),
+    import("./image-resizer.mjs?v=107-ingredient-rows"),
+    import("./video-converter.mjs?v=107-ingredient-rows"),
   ])
     .then(([{ setupImageResizer }, { setupVideoConverter }]) => {
       setupImageResizer($("#image-tools"));
