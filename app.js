@@ -1,4 +1,4 @@
-import { createNoteClipper } from "./note-clipper.mjs?v=105-dev";
+import { createNoteClipper } from "./note-clipper.mjs?v=105-cooking-mode";
 import {
   DEFAULT_CONFIG,
   PALETTES,
@@ -20,8 +20,8 @@ import {
   odometerHistory,
   snoozedTodoDate,
   shiftDate,
-} from "./core.mjs?v=105-dev";
-import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=105-dev";
+} from "./core.mjs?v=105-cooking-mode";
+import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=105-cooking-mode";
 import {
   carCover,
   carGallery,
@@ -30,9 +30,9 @@ import {
   editOdometer,
   maintenanceHistoryLabel,
   odometerMarkup,
-} from "./cars.mjs?v=105-dev";
-import { noteCardColor, recipeCardColor } from "./colors.mjs?v=105-dev";
-import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=105-dev";
+} from "./cars.mjs?v=105-cooking-mode";
+import { noteCardColor, recipeCardColor } from "./colors.mjs?v=105-cooking-mode";
+import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=105-cooking-mode";
 import {
   bindNoteHubActions,
   hubArray,
@@ -40,11 +40,17 @@ import {
   hubViewState,
   openNoteCreator,
   renderNoteHub,
-} from "./note-hubs.mjs?v=105-dev";
-import { showPhoto } from "./photo-viewer.mjs?v=105-dev";
-import { shareRecipeCard } from "./recipe-share.mjs?v=105-dev";
-import { bindRichEditors, linkifyRichHTML, plainRichText, sanitizeRichHTML } from "./rich-text.mjs?v=105-dev";
-import { renderSettings } from "./settings.mjs?v=105-dev";
+} from "./note-hubs.mjs?v=105-cooking-mode";
+import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=105-cooking-mode";
+import { showPhoto } from "./photo-viewer.mjs?v=105-cooking-mode";
+import { shareRecipeCard } from "./recipe-share.mjs?v=105-cooking-mode";
+import {
+  bindRichEditors,
+  linkifyRichHTML,
+  plainRichText,
+  sanitizeRichHTML,
+} from "./rich-text.mjs?v=105-cooking-mode";
+import { renderSettings } from "./settings.mjs?v=105-cooking-mode";
 import {
   bindTodoPullClear,
   cancelSchedule,
@@ -56,8 +62,8 @@ import {
   setTodoDone,
   shortTodoDate,
   updateTodoBadge,
-} from "./todos.mjs?v=105-dev";
-const APP_BUILD = "105-dev";
+} from "./todos.mjs?v=105-cooking-mode";
+const APP_BUILD = "105-cooking-mode";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 function settleCachedPhotos(root) {
@@ -648,7 +654,7 @@ async function initCloud() {
   if (cloudPromise) return cloudPromise;
   cloudPromise = (async () => {
     try {
-      const { connect } = await import("./cloud.js?v=105-dev");
+      const { connect } = await import("./cloud.js?v=105-cooking-mode");
       const config = DEFAULT_CONFIG;
       cloud = await connect(config, trusted, {
         auth(u) {
@@ -1620,6 +1626,12 @@ function reading(label, text, formatted = false) {
     : "";
 }
 const recipeScales = new Map();
+// The method as a numbered list, matching the step numbers Cooking Mode shows.
+function methodMarkup(recipe) {
+  const steps = recipeSteps(recipe);
+  if (steps.length < 2) return reading("Method", recipe.method, recipe.richText);
+  return `<div class="method-head"><h3>Method</h3><button type="button" class="ghost cook-launch" data-start-cooking>Cooking mode</button></div><ol class="reading method-steps ${recipe.richText ? "rich-reading" : ""}">${steps.map((step) => `<li>${recipe.richText ? linkifyRichHTML(step.html) : step.html}</li>`).join("")}</ol>`;
+}
 function recipeIngredientsMarkup(recipe) {
   const rows = recipe.recipeIngredients || [];
   if (!rows.length) return "";
@@ -1761,7 +1773,7 @@ function renderDetail() {
   );
   let body = "";
   if (r.type === "recipe") {
-    body = `<p class="sub">${e(recipeCategory(r))} · ${e(dateLabel(r.date))}</p>${photoMarkup(r.photos, r.coverPhotoId)}${recipeIngredientsMarkup(r)}${reading(r.recipeIngredients?.length ? "Legacy ingredients" : "Ingredients", r.ingredients, r.richText)}${reading("Method", r.method, r.richText)}${reading("Notes", r.body, r.richText)}`;
+    body = `<p class="sub">${e(recipeCategory(r))} · ${e(dateLabel(r.date))}</p>${photoMarkup(r.photos, r.coverPhotoId)}${recipeIngredientsMarkup(r)}${reading(r.recipeIngredients?.length ? "Legacy ingredients" : "Ingredients", r.ingredients, r.richText)}${methodMarkup(r)}${reading("Notes", r.body, r.richText)}`;
   } else if (r.type === "ingredient") {
     body = ingredientDetailMarkup(r);
   } else if (r.type === "note") {
@@ -1787,7 +1799,7 @@ function renderDetail() {
   const hub = isNoteHub(r),
     detailActions = hub
       ? ""
-      : `<div class="detail-actions"><button class="secondary" id="editEntry">Edit</button>${r.type === "ingredient" ? '<button class="ghost" id="mergeIngredient">Merge</button>' : ""}${r.type === "note" ? `<button class="ghost" id="pinNote">${r.pinned ? "Unpin" : "Pin note"}</button>` : ""}<button class="danger" id="deleteEntry">Delete</button></div>`;
+      : `<div class="detail-actions">${r.type === "recipe" && r.method ? '<button class="primary cook-start" data-start-cooking>Start cooking</button>' : ""}<button class="secondary" id="editEntry">Edit</button>${r.type === "ingredient" ? '<button class="ghost" id="mergeIngredient">Merge</button>' : ""}${r.type === "note" ? `<button class="ghost" id="pinNote">${r.pinned ? "Unpin" : "Pin note"}</button>` : ""}<button class="danger" id="deleteEntry">Delete</button></div>`;
   $("#detail").innerHTML =
     `${hero}<div class="${r.type === "car" ? "car-content" : r.type === "ingredient" ? "ingredient-content" : "entry-content"}"><button class="text-button mobile-back" id="back">‹ Back</button><div class="detail-head"><h2>${e(title(r))}</h2>${!hub && r.type !== "ingredient" ? '<button class="ghost inline-title-button" id="inlineTitle" title="Edit title">Edit name</button>' : ""}${detailHeadAction}</div>${body}${detailActions}</div>`;
   $("#inlineTitle")?.addEventListener("click", () => inlineTitle(r));
@@ -1802,6 +1814,7 @@ function renderDetail() {
   $("#back").onclick = appBack;
   $("#editEntry")?.addEventListener("click", () => openEditor(r));
   $("#shareRecipe")?.addEventListener("click", () => shareRecipeCard(r));
+  $$("#detail [data-start-cooking]").forEach((button) => (button.onclick = () => openCookingMode(r)));
   $("#deleteEntry")?.addEventListener("click", () => removeRecord(r));
   $("#mergeIngredient")?.addEventListener("click", () => mergeIngredient(r));
   $("#pinNote")?.addEventListener("click", () => save({ ...r, pinned: !r.pinned }));
@@ -3203,8 +3216,8 @@ function loadMediaTools() {
   host.inert = true;
   host.setAttribute("aria-busy", "true");
   mediaToolsPromise = Promise.all([
-    import("./image-resizer.mjs?v=105-dev"),
-    import("./video-converter.mjs?v=105-dev"),
+    import("./image-resizer.mjs?v=105-cooking-mode"),
+    import("./video-converter.mjs?v=105-cooking-mode"),
   ])
     .then(([{ setupImageResizer }, { setupVideoConverter }]) => {
       setupImageResizer($("#image-tools"));
@@ -3317,6 +3330,7 @@ export function setQuery(value) {
   return (query = value);
 }
 export {
+  recipeScales,
   $,
   $$,
   APP_BUILD,

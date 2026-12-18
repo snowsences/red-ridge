@@ -23,8 +23,8 @@ import {
   tab,
   toast,
   writeViewHistory,
-} from "./app.js?v=105-dev";
-import { todoColorSlots, todoRowColors } from "./colors.mjs?v=105-dev";
+} from "./app.js?v=105-cooking-mode";
+import { todoColorSlots, todoRowColors } from "./colors.mjs?v=105-cooking-mode";
 import {
   completeReminderRecords,
   equalValue,
@@ -35,10 +35,10 @@ import {
   monthlyDate,
   shiftDate,
   snoozedTodoDate,
-} from "./core.mjs?v=105-dev";
-import { icon } from "./icons.mjs?v=105-dev";
-import { hubArray } from "./note-hubs.mjs?v=105-dev";
-import { renderSettings } from "./settings.mjs?v=105-dev";
+} from "./core.mjs?v=105-cooking-mode";
+import { icon } from "./icons.mjs?v=105-cooking-mode";
+import { hubArray } from "./note-hubs.mjs?v=105-cooking-mode";
+import { renderSettings } from "./settings.mjs?v=105-cooking-mode";
 function shortTodoDate(date) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ""));
   return m ? `${m[2]}/${m[3]}/${m[1].slice(2)}` : "";

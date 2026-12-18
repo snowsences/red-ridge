@@ -1,5 +1,5 @@
-import { $$, field } from "./app.js?v=105-dev";
-import { escapeHTML as e, linkify } from "./core.mjs?v=105-dev";
+import { $$, field } from "./app.js?v=105-cooking-mode";
+import { escapeHTML as e, linkify } from "./core.mjs?v=105-cooking-mode";
 const RICH_TAGS = new Set(["A", "B", "BLOCKQUOTE", "BR", "DIV", "LI", "OL", "P", "STRONG", "UL"]);
 function sanitizeRichHTML(value) {
   const template = document.createElement("template");

@@ -1,4 +1,4 @@
-import { escapeHTML } from "./core.mjs?v=105-dev";
+import { escapeHTML } from "./core.mjs?v=105-cooking-mode";
 
 const codecs = { hevc: "H.265", avc: "H.264", vp9: "VP9" };
 const bytesLabel = (bytes) =>
