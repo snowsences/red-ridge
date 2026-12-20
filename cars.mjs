@@ -11,8 +11,8 @@ import {
   save,
   title,
   toast,
-} from "./app.js?v=108-cook-ingredients";
-import { escapeHTML as e, localDate, odometerHistory } from "./core.mjs?v=108-cook-ingredients";
+} from "./app.js?v=109-chatgpt-ingredients";
+import { escapeHTML as e, localDate, odometerHistory } from "./core.mjs?v=109-chatgpt-ingredients";
 function maintenanceHistoryLabel(item) {
   const completed = item.completedDate || item.completedAt?.slice(0, 10),
     scheduled = item.scheduledDate;
