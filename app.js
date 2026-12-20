@@ -2284,7 +2284,7 @@ async function uploadCloudinary(photo, type, onProgress) {
       "Connect to the internet to upload photos to Cloudinary. You can save the entry without photos while offline.",
     );
   const blob = photo.blob,
-    remote = type === "recipe" && photo.remoteUrl ? validatePhotoUrl(photo.remoteUrl) : "";
+    remote = (type === "recipe" || type === "ingredient") && photo.remoteUrl ? validatePhotoUrl(photo.remoteUrl) : "";
   if (!remote && (!(blob instanceof Blob) || blob.size > MAX_IMAGE_BYTES))
     throw Error("This photo is still larger than 8 MB.");
   let authorization = {};
@@ -3359,6 +3359,8 @@ if ("serviceWorker" in navigator)
 const recipeInbox = createRecipeInbox({
   ready: () => !!user && loaded && !!cloud && !lastSyncError && !pending,
   ingredients,
+  allIngredients: () => records.filter((record) => record.type === "ingredient"),
+  recipes: () => listType("recipe"),
   get,
   persist,
   date: localDate,
@@ -3369,7 +3371,7 @@ const recipeInbox = createRecipeInbox({
     release: (...args) => cloud.recipeInboxAccount.release(...args),
     configure: (...args) => cloud.recipeInboxAccount.configure(...args),
   },
-  uploadPhoto: ({ id, url }) => uploadCloudinary({ id, remoteUrl: url }, "recipe"),
+  uploadPhoto: ({ id, url, type = "recipe" }) => uploadCloudinary({ id, remoteUrl: url }, type),
 });
 let recipeInboxStarted = false;
 function recipeInboxInitialSync() {
