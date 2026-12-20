@@ -180,7 +180,104 @@ export function planRecipe(input, filename, { ingredients, get, date, stamp, uui
   ops.push({ id, value: recipe, base: null });
   return ops;
 }
-export function createRecipeInbox({ ready, ingredients, get, persist, date, notify, uploadPhoto, account }) {
+// Ingredient manifests are separate from recipe and cover manifests, so old clients ignore them.
+export function ingredientCommandId(filename) {
+  const match = /^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.ingredient\.json$/.exec(filename);
+  return match ? match[1] : null;
+}
+export function planIngredient(input, filename, { ingredients, recipes, get, stamp }, photo = null) {
+  const command = ingredientCommandId(filename);
+  if (!command || input?.version !== 1) throw Error("Invalid ingredient command");
+  const id = "inbox_ingredient_" + command;
+  if (get(id)?.deleted || ingredients.some((item) => item.inboxIngredientCommands?.includes(command)))
+    return null;
+  const title = field(input.title, "ingredient name", 200, true);
+  const names = (item) => [item.title, ...(item.aliases || [])].filter(Boolean).map(key);
+  const matches = input.id
+    ? ingredients.filter((item) => item.id === input.id)
+    : ingredients.filter((item) => names(item).includes(key(title)));
+  if (matches.length > 1 || (input.id && matches.length !== 1)) throw Error("Ingredient target missing or ambiguous");
+  const existing = matches[0];
+  if (existing?.deleted) throw Error("Ingredient was deleted");
+  const record = existing || {
+    id,
+    type: "ingredient",
+    title,
+    aliases: [],
+    tagIds: [],
+    hidden: false,
+    body: "",
+    substitutes: "",
+    photos: [],
+    richText: false,
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+  if (get(id) && record.id !== id) throw Error("Ingredient command ID already exists");
+  const aliases = input.aliases ?? [];
+  if (!Array.isArray(aliases) || aliases.length > 100) throw Error("Invalid aliases");
+  const known = new Set(names(record));
+  const nextAliases = [...(record.aliases || [])];
+  for (const alias of aliases) {
+    const value = field(alias, "alias", 200, true);
+    if (known.has(key(value))) continue;
+    if (ingredients.some((item) => item.id !== record.id && !item.deleted && names(item).includes(key(value))))
+      throw Error("Alias already belongs to another ingredient: " + value);
+    known.add(key(value));
+    nextAliases.push(value);
+  }
+  if (nextAliases.length > 100) throw Error("Too many aliases");
+  const description = field(input.description, "description", 20000);
+  const substitutes = field(input.substitutes, "substitutes", 10000);
+  const next = {
+    ...record,
+    aliases: nextAliases,
+    body: record.body || description,
+    substitutes: record.substitutes || substitutes,
+    inboxIngredientCommands: [...(record.inboxIngredientCommands || []), command],
+    updatedAt: stamp,
+  };
+  // Recipe relationships are represented by recipe ingredient rows, never a second link table.
+  const links = input.recipes ?? [];
+  if (!Array.isArray(links) || links.length > 50) throw Error("Invalid recipe links");
+  const recipeOps = new Map();
+  for (const [index, link] of links.entries()) {
+    if (!link || typeof link !== "object") throw Error("Invalid recipe link");
+    const name = link.id ? "" : field(link.title, "recipe title", 300, true);
+    const found = recipes.filter((r) => !r.deleted && (link.id ? r.id === link.id : key(r.title) === key(name)));
+    if (found.length !== 1) throw Error("Recipe missing or ambiguous: " + (name || link.id));
+    const recipe = found[0];
+    const current = recipeOps.get(recipe.id)?.value || recipe;
+    const amount = field(link.amount, "amount", 100);
+    const notes = field(link.notes, "preparation notes", 300);
+    if ((current.recipeIngredients || []).some((row) => row.ingredientId === record.id)) continue;
+    if ((current.recipeIngredients || []).length >= 200) throw Error("Recipe ingredient limit reached");
+    recipeOps.set(recipe.id, {
+      id: recipe.id,
+      base: recipe,
+      value: {
+        ...current,
+        recipeIngredients: [
+          ...(current.recipeIngredients || []),
+          { id: "inbox_row_" + command + "_" + index, ingredientId: record.id, amount, notes },
+        ],
+        updatedAt: stamp,
+      },
+    });
+  }
+  const manifest = input.photo ? parsePhotoManifest({ ...input.photo, version: 1 }) : null;
+  const wantsPhoto = manifest && !record.photos?.length && !record.inboxPhotoImported;
+  if (wantsPhoto && !photo) return { photo: manifest, ingredientId: record.id, ops: [] };
+  if (wantsPhoto) {
+    if (!photo?.id || !photo.publicId || !/^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\//.test(photo.url))
+      throw Error("Invalid uploaded ingredient photo");
+    next.photos = [{ ...photo, sourceUrl: manifest.url, ...(manifest.credit ? { credit: manifest.credit } : {}), ...(manifest.source ? { sourcePage: manifest.source } : {}) }];
+    next.coverPhotoId = photo.id;
+    next.inboxPhotoImported = true;
+  }
+  return { ingredientId: record.id, ops: [{ id: record.id, base: existing || null, value: next }, ...recipeOps.values()] };
+}
+export function createRecipeInbox({ ready, ingredients, allIngredients = ingredients, recipes = () => [], get, persist, date, notify, uploadPhoto, account }) {
   const storageKey = "red-ridge-recipe-inbox-read-token-v1";
   let token = "",
     status = "Checking account connection…",
@@ -250,6 +347,7 @@ export function createRecipeInbox({ ready, ingredients, get, persist, date, noti
       legacy = false,
       added = 0,
       photosAdded = 0,
+      ingredientsAdded = 0,
       errors = [];
     const active = () => !paused && generation === runGeneration && ready();
     const stillOwn = async () => {
@@ -342,6 +440,45 @@ export function createRecipeInbox({ ready, ingredients, get, persist, date, noti
           errors.push(file.name + ": " + err.message);
         }
       }
+      // Ingredient commands run after recipe creation so a new recipe can be linked in the same sync.
+      for (const file of entries) {
+        if (errors.length >= 5 || !(await stillOwn())) break;
+        const command = ingredientCommandId(file.name || "");
+        if (file.type !== "file" || !command) continue;
+        if (allIngredients().some((item) => item.inboxIngredientCommands?.includes(command))) continue;
+        try {
+          if (file.size > 160000) throw Error("Ingredient file is too large");
+          const input = await request("/contents/inbox/" + encodeURIComponent(file.name), credential, true);
+          if (!(await stillOwn())) break;
+          const context = () => ({
+            ingredients: allIngredients(),
+            recipes: recipes(),
+            get,
+            stamp: new Date().toISOString(),
+          });
+          let plan = planIngredient(input, file.name, context());
+          if (plan?.photo) {
+            update("Importing ingredient photo…");
+            const photo = await uploadPhoto({
+              id: "inbox_ingredient_photo_" + command,
+              url: plan.photo.url,
+              type: "ingredient",
+            });
+            if (!(await stillOwn())) break;
+            const refreshed = planIngredient(input, file.name, context(), photo);
+            if (refreshed && refreshed.ingredientId !== plan.ingredientId)
+              throw Error("Ingredient changed during photo upload; retry");
+            plan = refreshed;
+          }
+          if (!plan?.ops.length) continue;
+          await persist(plan.ops, { waitForServer: true });
+          ingredientsAdded++;
+        } catch (err) {
+          errors.push(file.name + ": " + err.message);
+        }
+      }
+      if (ingredientsAdded)
+        notify(ingredientsAdded === 1 ? "Ingredient update received from ChatGPT" : ingredientsAdded + " ingredient updates received from ChatGPT");
       if (photosAdded)
         notify(
           photosAdded === 1 ? "Recipe cover photo received" : photosAdded + " recipe cover photos received",
@@ -357,11 +494,11 @@ export function createRecipeInbox({ ready, ingredients, get, persist, date, noti
           ", " +
           photosAdded +
           " cover photo" +
-          (photosAdded === 1 ? "" : "s");
+          (photosAdded === 1 ? "" : "s") + ", " + ingredientsAdded + " ingredient update" + (ingredientsAdded === 1 ? "" : "s");
         update(
           errors.length
             ? summary + " · " + errors.join(" · ")
-            : added || photosAdded
+            : added || photosAdded || ingredientsAdded
               ? summary + " · Up to date" + (legacy ? " · this device only" : " · all devices")
               : "Up to date · " +
                 new Date().toLocaleTimeString() +
@@ -388,7 +525,7 @@ export function createRecipeInbox({ ready, ingredients, get, persist, date, noti
   function mount(host) {
     if (!host) return;
     host.innerHTML =
-      '<h2>ChatGPT recipe inbox</h2><p>Automatically import recipes from your private GitHub inbox while Red Ridge is open and signed in.</p><p class="small">Repository: snowsences/red-ridge-recipes. Use a fine-grained GitHub token with Contents: read-only for this repository only. Connect once for all your signed-in devices. The read-only token is stored in a private owner-only Firebase settings document, separate from journal data and backups.</p><label>Read-only token <input id="recipeInboxToken" type="password" autocomplete="off" placeholder="github_pat_…"></label><button class="primary" id="recipeInboxConnect">Connect</button><button class="secondary" id="recipeInboxSync">Sync now</button><button class="ghost" id="recipeInboxDisconnect">Disconnect all devices</button><p class="small" id="recipeInboxStatus" role="status"></p>';
+      '<h2>ChatGPT inbox</h2><p>Automatically import recipes, ingredients, recipe links and photos from your private GitHub inbox while Red Ridge is open and signed in.</p><p class="small">Repository: snowsences/red-ridge-recipes. Use a fine-grained GitHub token with Contents: read-only for this repository only. Connect once for all your signed-in devices. The read-only token is stored in a private owner-only Firebase settings document, separate from journal data and backups.</p><label>Read-only token <input id="recipeInboxToken" type="password" autocomplete="off" placeholder="github_pat_…"></label><button class="primary" id="recipeInboxConnect">Connect</button><button class="secondary" id="recipeInboxSync">Sync now</button><button class="ghost" id="recipeInboxDisconnect">Disconnect all devices</button><p class="small" id="recipeInboxStatus" role="status"></p>';
     const input = host.querySelector("#recipeInboxToken"),
       connect = host.querySelector("#recipeInboxConnect");
     update(status);
