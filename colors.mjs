@@ -1,4 +1,4 @@
-import { localDate } from "./core.mjs?v=108-cook-ingredients";
+import { localDate } from "./core.mjs?v=109-chatgpt-ingredients";
 const dayNumber = (s) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
   return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000 : NaN;
