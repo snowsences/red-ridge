@@ -1,4 +1,4 @@
-import { createNoteClipper } from "./note-clipper.mjs?v=112-cooking-log-recipe-layout";
+import { createNoteClipper } from "./note-clipper.mjs?v=113-ai-inbox";
 import {
   cookLog,
   lastMade,
@@ -24,8 +24,8 @@ import {
   odometerHistory,
   snoozedTodoDate,
   shiftDate,
-} from "./core.mjs?v=112-cooking-log-recipe-layout";
-import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=112-cooking-log-recipe-layout";
+} from "./core.mjs?v=113-ai-inbox";
+import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=113-ai-inbox";
 import {
   carCover,
   carGallery,
@@ -34,9 +34,9 @@ import {
   editOdometer,
   maintenanceHistoryLabel,
   odometerMarkup,
-} from "./cars.mjs?v=112-cooking-log-recipe-layout";
-import { noteCardColor, recipeCardColor } from "./colors.mjs?v=112-cooking-log-recipe-layout";
-import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=112-cooking-log-recipe-layout";
+} from "./cars.mjs?v=113-ai-inbox";
+import { noteCardColor, recipeCardColor } from "./colors.mjs?v=113-ai-inbox";
+import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=113-ai-inbox";
 import {
   packingItems,
   bindNoteHubActions,
@@ -45,21 +45,21 @@ import {
   hubViewState,
   openNoteCreator,
   renderNoteHub,
-} from "./note-hubs.mjs?v=112-cooking-log-recipe-layout";
-import { cookLogMarkup, openCookLog } from "./cook-log.mjs?v=112-cooking-log-recipe-layout";
-import { openConflicts } from "./conflicts.mjs?v=112-cooking-log-recipe-layout";
-import { updateStepAmounts } from "./cooking-steps.mjs?v=112-cooking-log-recipe-layout";
-import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=112-cooking-log-recipe-layout";
-import { showPhoto } from "./photo-viewer.mjs?v=112-cooking-log-recipe-layout";
-import { shareRecipeCard } from "./recipe-share.mjs?v=112-cooking-log-recipe-layout";
+} from "./note-hubs.mjs?v=113-ai-inbox";
+import { cookLogMarkup, openCookLog } from "./cook-log.mjs?v=113-ai-inbox";
+import { openConflicts } from "./conflicts.mjs?v=113-ai-inbox";
+import { updateStepAmounts } from "./cooking-steps.mjs?v=113-ai-inbox";
+import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=113-ai-inbox";
+import { showPhoto } from "./photo-viewer.mjs?v=113-ai-inbox";
+import { shareRecipeCard } from "./recipe-share.mjs?v=113-ai-inbox";
 import {
   firstLine,
   bindRichEditors,
   linkifyRichHTML,
   plainRichText,
   sanitizeRichHTML,
-} from "./rich-text.mjs?v=112-cooking-log-recipe-layout";
-import { renderSettings } from "./settings.mjs?v=112-cooking-log-recipe-layout";
+} from "./rich-text.mjs?v=113-ai-inbox";
+import { renderSettings } from "./settings.mjs?v=113-ai-inbox";
 import {
   bindTodoPullClear,
   cancelSchedule,
@@ -71,8 +71,8 @@ import {
   setTodoDone,
   shortTodoDate,
   updateTodoBadge,
-} from "./todos.mjs?v=112-cooking-log-recipe-layout";
-const APP_BUILD = "112-cooking-log-recipe-layout";
+} from "./todos.mjs?v=113-ai-inbox";
+const APP_BUILD = "113-ai-inbox";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 function settleCachedPhotos(root) {
@@ -690,7 +690,7 @@ async function initCloud() {
   if (cloudPromise) return cloudPromise;
   cloudPromise = (async () => {
     try {
-      const { connect } = await import("./cloud.js?v=112-cooking-log-recipe-layout");
+      const { connect } = await import("./cloud.js?v=113-ai-inbox");
       const config = DEFAULT_CONFIG;
       cloud = await connect(config, trusted, {
         auth(u) {
@@ -3481,8 +3481,8 @@ function loadMediaTools() {
   host.inert = true;
   host.setAttribute("aria-busy", "true");
   mediaToolsPromise = Promise.all([
-    import("./image-resizer.mjs?v=112-cooking-log-recipe-layout"),
-    import("./video-converter.mjs?v=112-cooking-log-recipe-layout"),
+    import("./image-resizer.mjs?v=113-ai-inbox"),
+    import("./video-converter.mjs?v=113-ai-inbox"),
   ])
     .then(([{ setupImageResizer }, { setupVideoConverter }]) => {
       setupImageResizer($("#image-tools"));

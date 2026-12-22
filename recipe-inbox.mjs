@@ -632,15 +632,15 @@ export function createRecipeInbox({
       if (ingredientsAdded)
         notify(
           ingredientsAdded === 1
-            ? "Ingredient update received from ChatGPT"
-            : ingredientsAdded + " ingredient updates received from ChatGPT",
+            ? "Ingredient update received from AI Inbox"
+            : ingredientsAdded + " ingredient updates received from AI Inbox",
         );
       if (photosAdded)
         notify(
           photosAdded === 1 ? "Recipe cover photo received" : photosAdded + " recipe cover photos received",
         );
       if (added)
-        notify(added === 1 ? "Recipe received from ChatGPT" : added + " recipes received from ChatGPT");
+        notify(added === 1 ? "Recipe received from AI Inbox" : added + " recipes received from AI Inbox");
       if (active() && enabled) {
         const problems = [...attempts.values()].map((item) => item.message).filter(Boolean);
         const summary =
@@ -686,7 +686,7 @@ export function createRecipeInbox({
   function mount(host) {
     if (!host) return;
     host.innerHTML =
-      '<h2>ChatGPT inbox</h2><p id="recipeInboxStatus" role="status"></p><button class="secondary" id="recipeInboxSync">Sync now</button><details id="recipeInboxSetup"><summary>Connection and setup</summary><p class="small">Imports recipes, ingredients, recipe links and photos from your private GitHub inbox while Red Ridge is open and signed in.</p><p class="small">Repository: snowsences/red-ridge-recipes. Use a fine-grained GitHub token with Contents: read-only for this repository only. Connect once for all your signed-in devices. The read-only token is stored in a private owner-only Firebase settings document, separate from journal data and backups.</p><label>Read-only token <input id="recipeInboxToken" type="password" autocomplete="off" placeholder="github_pat_…"></label><button class="primary" id="recipeInboxConnect">Connect</button><button class="ghost" id="recipeInboxDisconnect">Disconnect all devices</button></details>';
+      '<h2>AI Inbox</h2><p id="recipeInboxStatus" role="status"></p><button class="secondary" id="recipeInboxSync">Sync now</button><details id="recipeInboxSetup"><summary>Connection and setup</summary><p class="small">Imports recipes, ingredients, recipe links and photos from your private GitHub inbox while Red Ridge is open and signed in.</p><p class="small">Repository: snowsences/red-ridge-recipes. Use a fine-grained GitHub token with Contents: read-only for this repository only. Connect once for all your signed-in devices. The read-only token is stored in a private owner-only Firebase settings document, separate from journal data and backups.</p><label>Read-only token <input id="recipeInboxToken" type="password" autocomplete="off" placeholder="github_pat_…"></label><button class="primary" id="recipeInboxConnect">Connect</button><button class="ghost" id="recipeInboxDisconnect">Disconnect all devices</button></details>';
     const input = host.querySelector("#recipeInboxToken"),
       connect = host.querySelector("#recipeInboxConnect");
     update(status);

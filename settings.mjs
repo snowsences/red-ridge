@@ -26,7 +26,7 @@ import {
   uploadCloudinary,
   user,
   syncStatus,
-} from "./app.js?v=112-cooking-log-recipe-layout";
+} from "./app.js?v=113-ai-inbox";
 import {
   equalValue,
   escapeHTML as e,
@@ -35,9 +35,9 @@ import {
   photoContainers,
   splitOperations,
   validateBackup,
-} from "./core.mjs?v=112-cooking-log-recipe-layout";
-import { openConflicts } from "./conflicts.mjs?v=112-cooking-log-recipe-layout";
-import { cancelSchedule, nextScheduleDate } from "./todos.mjs?v=112-cooking-log-recipe-layout";
+} from "./core.mjs?v=113-ai-inbox";
+import { openConflicts } from "./conflicts.mjs?v=113-ai-inbox";
+import { cancelSchedule, nextScheduleDate } from "./todos.mjs?v=113-ai-inbox";
 function todoSettingsCard() {
   const schedules = listType("todoSchedule").filter((schedule) => !schedule.cancelledOn);
   return `<section class="setting-card" style="--band:#e05c68"><h2>Recurring To-Dos</h2>${schedules.length ? `<div class="setting-reminders">${schedules.map((schedule) => `<div class="setting-reminder"><div><strong>${e(schedule.title)}</strong><span>Every ${schedule.intervalMonths} month${schedule.intervalMonths === 1 ? "" : "s"} · Next ${e(dateLabel(nextScheduleDate(schedule)))}</span></div><button class="ghost" data-cancel-schedule="${e(schedule.id)}">Cancel</button></div>`).join("")}</div>` : '<p class="small">None yet. Choose “Set recurring” when you add a To-Do.</p>'}</section>`;

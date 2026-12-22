@@ -1,17 +1,9 @@
 // Cooking Mode: one recipe step per screen, sized to read from a phone propped on the counter.
 // Tap the right side (or swipe left) for the next step, the left side for the previous one.
 // The screen is kept awake while it is open, and times in a step can start a timer.
-import {
-  $,
-  ask,
-  get,
-  ingredientName,
-  recipeScales,
-  renderDetail,
-  toast,
-} from "./app.js?v=112-cooking-log-recipe-layout";
-import { openCookLog } from "./cook-log.mjs?v=112-cooking-log-recipe-layout";
-import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=112-cooking-log-recipe-layout";
+import { $, ask, get, ingredientName, recipeScales, renderDetail, toast } from "./app.js?v=113-ai-inbox";
+import { openCookLog } from "./cook-log.mjs?v=113-ai-inbox";
+import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=113-ai-inbox";
 import {
   amountMismatches,
   amountSegments,
@@ -21,8 +13,8 @@ import {
   splitPlainSteps,
   ingredientsForStep,
   stripEnumerator,
-} from "./cooking-steps.mjs?v=112-cooking-log-recipe-layout";
-import { sanitizeRichHTML } from "./rich-text.mjs?v=112-cooking-log-recipe-layout";
+} from "./cooking-steps.mjs?v=113-ai-inbox";
+import { sanitizeRichHTML } from "./rich-text.mjs?v=113-ai-inbox";
 
 const SIZE_KEY = "red-ridge-cook-size",
   RESUME_KEY = "red-ridge-cooking",

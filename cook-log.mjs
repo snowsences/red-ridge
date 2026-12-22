@@ -12,8 +12,8 @@ import {
   save,
   toast,
   uploadCloudinary,
-} from "./app.js?v=112-cooking-log-recipe-layout";
-import { cookLog, escapeHTML as e, linkify, localDate } from "./core.mjs?v=112-cooking-log-recipe-layout";
+} from "./app.js?v=113-ai-inbox";
+import { cookLog, escapeHTML as e, linkify, localDate } from "./core.mjs?v=113-ai-inbox";
 
 const photoIndex = (recipe, entry) =>
   entry.photoId ? (recipe.photos || []).findIndex((photo) => photoKey(photo) === entry.photoId) : -1;

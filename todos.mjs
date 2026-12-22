@@ -23,8 +23,8 @@ import {
   tab,
   toast,
   writeViewHistory,
-} from "./app.js?v=112-cooking-log-recipe-layout";
-import { todoColorSlots, todoRowColors } from "./colors.mjs?v=112-cooking-log-recipe-layout";
+} from "./app.js?v=113-ai-inbox";
+import { todoColorSlots, todoRowColors } from "./colors.mjs?v=113-ai-inbox";
 import {
   completeReminderRecords,
   equalValue,
@@ -35,10 +35,10 @@ import {
   monthlyDate,
   shiftDate,
   snoozedTodoDate,
-} from "./core.mjs?v=112-cooking-log-recipe-layout";
-import { icon } from "./icons.mjs?v=112-cooking-log-recipe-layout";
-import { hubArray } from "./note-hubs.mjs?v=112-cooking-log-recipe-layout";
-import { renderSettings } from "./settings.mjs?v=112-cooking-log-recipe-layout";
+} from "./core.mjs?v=113-ai-inbox";
+import { icon } from "./icons.mjs?v=113-ai-inbox";
+import { hubArray } from "./note-hubs.mjs?v=113-ai-inbox";
+import { renderSettings } from "./settings.mjs?v=113-ai-inbox";
 function shortTodoDate(date) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ""));
   return m ? `${m[2]}/${m[3]}/${m[1].slice(2)}` : "";

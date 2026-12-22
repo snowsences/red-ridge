@@ -1,7 +1,7 @@
 // Pure helpers for Cooking Mode: splitting a method into steps, spotting the ingredients a
 // step mentions, and finding times that can become timers. No DOM, so they run in tests.
 
-import { readQuantity } from "./core.mjs?v=112-cooking-log-recipe-layout";
+import { readQuantity } from "./core.mjs?v=113-ai-inbox";
 
 const ENUMERATOR = /^\s*(?:(?:step\s*)?\d{1,2}\s*[.):\-–]\s+|step\s+\d{1,2}\s*[:.\-–]?\s+|[-•*·]\s+)/i;
 

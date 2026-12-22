@@ -1,5 +1,5 @@
-import { $$, field } from "./app.js?v=112-cooking-log-recipe-layout";
-import { escapeHTML as e, linkify } from "./core.mjs?v=112-cooking-log-recipe-layout";
+import { $$, field } from "./app.js?v=113-ai-inbox";
+import { escapeHTML as e, linkify } from "./core.mjs?v=113-ai-inbox";
 const RICH_TAGS = new Set(["A", "B", "BLOCKQUOTE", "BR", "DIV", "LI", "OL", "P", "STRONG", "UL"]);
 function sanitizeRichHTML(value) {
   const template = document.createElement("template");

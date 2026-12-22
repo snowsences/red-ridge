@@ -11,8 +11,8 @@ import {
   save,
   title,
   toast,
-} from "./app.js?v=112-cooking-log-recipe-layout";
-import { escapeHTML as e, localDate, odometerHistory } from "./core.mjs?v=112-cooking-log-recipe-layout";
+} from "./app.js?v=113-ai-inbox";
+import { escapeHTML as e, localDate, odometerHistory } from "./core.mjs?v=113-ai-inbox";
 function maintenanceHistoryLabel(item) {
   const completed = item.completedDate || item.completedAt?.slice(0, 10),
     scheduled = item.scheduledDate;

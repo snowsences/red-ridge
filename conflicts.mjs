@@ -10,16 +10,16 @@ import {
   records,
   serverRecords,
   toast,
-} from "./app.js?v=112-cooking-log-recipe-layout";
+} from "./app.js?v=113-ai-inbox";
 import {
   conflictKeys,
   equalValue,
   escapeHTML as e,
   localDate,
   mergeVersions,
-} from "./core.mjs?v=112-cooking-log-recipe-layout";
-import { plainRichText } from "./rich-text.mjs?v=112-cooking-log-recipe-layout";
-import { downloadBlob } from "./settings.mjs?v=112-cooking-log-recipe-layout";
+} from "./core.mjs?v=113-ai-inbox";
+import { plainRichText } from "./rich-text.mjs?v=113-ai-inbox";
+import { downloadBlob } from "./settings.mjs?v=113-ai-inbox";
 
 const TYPE_LABELS = {
   recipe: "Recipe",

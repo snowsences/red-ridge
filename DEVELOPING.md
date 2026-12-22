@@ -27,7 +27,7 @@
 | `rich-text.mjs` | Cleaning pasted formatting and the bold/list editor |
 | `colors.mjs`, `icons.mjs` | List colors and SVG icons |
 | `image-resizer.mjs`, `video-converter.mjs` | Tools tab, loaded the first time Tools opens |
-| `recipe-inbox.mjs` | ChatGPT recipe inbox import |
+| `recipe-inbox.mjs` | AI Inbox: recipe and ingredient import |
 
 Feature modules import shared state from `app.js`. They can read `tab`, `selected` and the like
 directly but must change them through `setTab()`, `setSelected()`, `setFilter()`, `setFoodView()`

@@ -1,4 +1,4 @@
-import { escapeHTML } from "./core.mjs?v=112-cooking-log-recipe-layout";
+import { escapeHTML } from "./core.mjs?v=113-ai-inbox";
 
 const codecs = { hevc: "H.265", avc: "H.264", vp9: "VP9" };
 const bytesLabel = (bytes) =>
