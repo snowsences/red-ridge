@@ -5465,3 +5465,413 @@ main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child img 
   background: #ffc44c17;
   font-size: 16px;
 }
+
+/* ---- Build 112 ------------------------------------------------------------------------- */
+/* Lists: sort button, one-line note previews, compact rows for ingredients without a photo. */
+.sort-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #ffffff26;
+  border-radius: 8px;
+  background: #20313c;
+  color: var(--muted);
+}
+.sort-button.active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.menu-tick {
+  width: 20px;
+  height: 20px;
+}
+.band .meta.one-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ingredient-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  column-gap: 20px;
+}
+.ingredient-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+.ingredient-line::before {
+  content: attr(data-initial);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tile) 22%, #20323d);
+  color: color-mix(in srgb, var(--tile) 75%, #fff);
+  font-weight: 600;
+}
+.ingredient-line.selected {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.ingredient-line.drag-over,
+.ingredient-line.uploading {
+  background: #ffc44c20;
+}
+@media (hover: hover) {
+  .ingredient-line:hover {
+    background: #ffffff0b;
+  }
+}
+.ingredient-line-copy {
+  flex: 1;
+  min-width: 0;
+}
+.ingredient-line-copy strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.ingredient-line-copy span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ingredient-line-drop {
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+}
+.ingredient-line-drop:empty {
+  display: none;
+}
+@media (max-width: 680px) {
+  .ingredient-rows {
+    padding: 0 16px 20px;
+  }
+  .ingredient-rows,
+  .workspace.show-detail .ingredient-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Recipe editor on a phone: one line per ingredient, opened by tapping it. */
+.ingredient-summary,
+.ingredient-done {
+  display: none;
+}
+@media (max-width: 680px) {
+  .recipe-ingredient-row {
+    padding: 0;
+    align-items: center;
+  }
+  .recipe-ingredient-row:not(.open) > label {
+    display: none;
+  }
+  .recipe-ingredient-row:not(.open) > .ingredient-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 12px;
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 52px;
+    padding: 8px 0;
+    align-content: center;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--ink);
+    text-align: left;
+  }
+  .ingredient-summary strong {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .ingredient-summary .summary-amount {
+    max-width: 50%;
+    color: var(--muted);
+    font-size: 15px;
+    text-align: right;
+  }
+  .ingredient-summary small {
+    flex-basis: 100%;
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ingredient-summary.unresolved small {
+    color: var(--accent);
+  }
+  .recipe-ingredient-row.open {
+    grid-template-columns: 30px minmax(0, 2fr) minmax(0, 3fr) 38px;
+    align-items: start;
+    padding: 12px 0;
+  }
+  .recipe-ingredient-row.open > .ingredient-amount-field {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .recipe-ingredient-row.open > .ingredient-name-field {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .recipe-ingredient-row.open > .ingredient-notes-field {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+  .recipe-ingredient-row.open > .ingredient-remove {
+    grid-column: 4;
+  }
+  .recipe-ingredient-row.open > .ingredient-done {
+    display: block;
+    grid-column: 2 / 4;
+    grid-row: 3;
+    justify-self: start;
+    min-height: 40px;
+    padding: 0 18px;
+    border-radius: 8px;
+    background: #ffffff14;
+    color: var(--ink);
+  }
+}
+
+/* "overflow: hidden" made these panels their own scroll area, which pushed the sticky Edit /
+   Delete bar 80px up over the last lines with no way to scroll to them. "clip" does not. */
+@media (max-width: 680px) {
+  .detail.ingredient-detail,
+  .detail.car-detail {
+    overflow: clip;
+  }
+  .workspace.show-detail .detail.ingredient-detail {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - 62px - env(safe-area-inset-bottom));
+  }
+  .ingredient-detail > .ingredient-hero {
+    flex: none;
+  }
+  .ingredient-detail > .ingredient-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .ingredient-content > .detail-actions {
+    margin-top: auto;
+  }
+}
+
+/* Recipe on a laptop: a narrower list, a small photo beside the title, and the ingredients next
+   to the method, so everything needed is on screen without scrolling. */
+@media (min-width: 1000px) {
+  main.recipe-detail .workspace.show-detail {
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  }
+  .recipe-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 28px;
+  }
+  .recipe-page > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .recipe-page > .recipe-toolbar {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    align-self: start;
+    margin: 0;
+  }
+  .recipe-page.has-photo > .recipe-toolbar {
+    position: relative;
+    inset: auto;
+    justify-self: end;
+    padding: 8px;
+  }
+  .recipe-page > .detail-head {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+  }
+  .recipe-page > .recipe-meta {
+    grid-column: 1;
+    grid-row: 2;
+    margin-bottom: 14px !important;
+  }
+  /* The buttons sit under the title here, which frees the height a bottom bar would take. */
+  .workspace.show-detail .recipe-page > .recipe-actions {
+    grid-column: 1;
+    grid-row: 3;
+    position: static;
+    align-self: start;
+    margin: 0 0 22px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .recipe-page > .recipe-actions .cook-start {
+    flex: none;
+  }
+  .recipe-page .method-head .cook-launch[data-start-cooking] {
+    display: none;
+  }
+  main.recipe-detail .detail > .recipe-page > .photos {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    position: relative;
+    display: block;
+    width: 270px;
+    margin: 0 0 22px;
+    padding: 0;
+  }
+  main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child {
+    display: block;
+    width: 100%;
+    margin: 0;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child img {
+    display: block;
+    width: 100%;
+    height: 168px;
+    max-height: none;
+  }
+  .recipe-page > .photos .photo-open:not(:first-child) {
+    display: none;
+  }
+  .recipe-page > .photos[data-more]::after {
+    content: attr(data-more);
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #111a21c9;
+    font-size: 13px;
+    pointer-events: none;
+  }
+  .recipe-columns.two {
+    display: grid;
+    grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr);
+    column-gap: 36px;
+    align-items: start;
+  }
+  .recipe-main > :first-child,
+  .recipe-main > .method-head:first-child h3 {
+    margin-top: 0;
+  }
+}
+@media (min-width: 681px) and (max-width: 999px) {
+  main.recipe-detail .detail > .recipe-page > .photos .photo-open:first-child img {
+    max-height: 130px;
+  }
+}
+
+/* Cooking log. */
+.cook-log {
+  margin-top: 28px;
+}
+.cook-log ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.cook-log li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.cook-log-copy {
+  flex: 1;
+  min-width: 0;
+}
+.cook-log-date {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+.cook-log-copy p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.cook-log-photo {
+  flex: none;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: none;
+}
+.cook-log-photo img {
+  display: block;
+  width: 72px;
+  height: 54px;
+  object-fit: cover;
+}
+.cook-log-attach {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cook-log-attach img {
+  width: 112px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.form-body label.cook-log-pick {
+  display: inline-block;
+  margin: 0;
+  cursor: pointer;
+}
+.cook-stage .cook-log-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 60px;
+  margin: 18px 0 8px;
+  border: 0;
+  border-radius: 16px;
+  background: #ffffff14;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 600;
+}
+.cook-stage .cook-log-button.logged {
+  background: #6fd08c22;
+  color: #a7e6b9;
+}

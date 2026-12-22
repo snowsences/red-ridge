@@ -1,5 +1,5 @@
-import { $$, field } from "./app.js?v=111-conflicts-inbox-settings";
-import { escapeHTML as e, linkify } from "./core.mjs?v=111-conflicts-inbox-settings";
+import { $$, field } from "./app.js?v=112-cooking-log-recipe-layout";
+import { escapeHTML as e, linkify } from "./core.mjs?v=112-cooking-log-recipe-layout";
 const RICH_TAGS = new Set(["A", "B", "BLOCKQUOTE", "BR", "DIV", "LI", "OL", "P", "STRONG", "UL"]);
 function sanitizeRichHTML(value) {
   const template = document.createElement("template");
@@ -56,6 +56,18 @@ function plainRichText(value, formatted = false) {
   const node = document.createElement("div");
   node.innerHTML = sanitizeRichHTML(value);
   return node.textContent || "";
+}
+// First non-empty line, for list previews. Block ends count as line breaks.
+function firstLine(value, formatted = false) {
+  const text = formatted
+    ? plainRichText(String(value || "").replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6])>/gi, "\n$&"), true)
+    : String(value || "");
+  return (
+    text
+      .split("\n")
+      .map((line) => line.replace(/\s+/g, " ").trim())
+      .find(Boolean) || ""
+  ).slice(0, 200);
 }
 // Rich-text commands edit the DOM through ranges (execCommand is deprecated), so each editor keeps its own undo history.
 const BOLD_TAGS = "strong,b",
@@ -373,6 +385,7 @@ export {
   sanitizeRichHTML,
   linkifyRichHTML,
   plainRichText,
+  firstLine,
   BOLD_TAGS,
   ZERO_WIDTH,
   caretOffset,

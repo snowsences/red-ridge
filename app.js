@@ -1,5 +1,8 @@
-import { createNoteClipper } from "./note-clipper.mjs?v=111-conflicts-inbox-settings";
+import { createNoteClipper } from "./note-clipper.mjs?v=112-cooking-log-recipe-layout";
 import {
+  cookLog,
+  lastMade,
+  sinceLabel,
   DEFAULT_CONFIG,
   FIELD_LIMITS,
   PALETTES,
@@ -21,8 +24,8 @@ import {
   odometerHistory,
   snoozedTodoDate,
   shiftDate,
-} from "./core.mjs?v=111-conflicts-inbox-settings";
-import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=111-conflicts-inbox-settings";
+} from "./core.mjs?v=112-cooking-log-recipe-layout";
+import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=112-cooking-log-recipe-layout";
 import {
   carCover,
   carGallery,
@@ -31,29 +34,32 @@ import {
   editOdometer,
   maintenanceHistoryLabel,
   odometerMarkup,
-} from "./cars.mjs?v=111-conflicts-inbox-settings";
-import { noteCardColor, recipeCardColor } from "./colors.mjs?v=111-conflicts-inbox-settings";
-import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=111-conflicts-inbox-settings";
+} from "./cars.mjs?v=112-cooking-log-recipe-layout";
+import { noteCardColor, recipeCardColor } from "./colors.mjs?v=112-cooking-log-recipe-layout";
+import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=112-cooking-log-recipe-layout";
 import {
+  packingItems,
   bindNoteHubActions,
   hubArray,
   hubState,
   hubViewState,
   openNoteCreator,
   renderNoteHub,
-} from "./note-hubs.mjs?v=111-conflicts-inbox-settings";
-import { openConflicts } from "./conflicts.mjs?v=111-conflicts-inbox-settings";
-import { updateStepAmounts } from "./cooking-steps.mjs?v=111-conflicts-inbox-settings";
-import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=111-conflicts-inbox-settings";
-import { showPhoto } from "./photo-viewer.mjs?v=111-conflicts-inbox-settings";
-import { shareRecipeCard } from "./recipe-share.mjs?v=111-conflicts-inbox-settings";
+} from "./note-hubs.mjs?v=112-cooking-log-recipe-layout";
+import { cookLogMarkup, openCookLog } from "./cook-log.mjs?v=112-cooking-log-recipe-layout";
+import { openConflicts } from "./conflicts.mjs?v=112-cooking-log-recipe-layout";
+import { updateStepAmounts } from "./cooking-steps.mjs?v=112-cooking-log-recipe-layout";
+import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=112-cooking-log-recipe-layout";
+import { showPhoto } from "./photo-viewer.mjs?v=112-cooking-log-recipe-layout";
+import { shareRecipeCard } from "./recipe-share.mjs?v=112-cooking-log-recipe-layout";
 import {
+  firstLine,
   bindRichEditors,
   linkifyRichHTML,
   plainRichText,
   sanitizeRichHTML,
-} from "./rich-text.mjs?v=111-conflicts-inbox-settings";
-import { renderSettings } from "./settings.mjs?v=111-conflicts-inbox-settings";
+} from "./rich-text.mjs?v=112-cooking-log-recipe-layout";
+import { renderSettings } from "./settings.mjs?v=112-cooking-log-recipe-layout";
 import {
   bindTodoPullClear,
   cancelSchedule,
@@ -65,8 +71,8 @@ import {
   setTodoDone,
   shortTodoDate,
   updateTodoBadge,
-} from "./todos.mjs?v=111-conflicts-inbox-settings";
-const APP_BUILD = "111-conflicts-inbox-settings";
+} from "./todos.mjs?v=112-cooking-log-recipe-layout";
+const APP_BUILD = "112-cooking-log-recipe-layout";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 function settleCachedPhotos(root) {
@@ -157,6 +163,28 @@ const noteUpdatedLabel = (note) => {
     date = /^\d{4}-\d{2}-\d{2}/.exec(stamp)?.[0];
   return date ? `Last updated ${dateLabel(date)}` : "Last updated date unavailable";
 };
+// What a note's list row shows under its title: the first line, or progress for reference notes.
+const noteSummaries = new WeakMap();
+function noteSummary(note) {
+  if (noteSummaries.has(note)) return noteSummaries.get(note);
+  const count = (key, one, many = one + "s") => {
+    const n = Array.isArray(note[key]) ? note[key].length : 0;
+    return `${n} ${n === 1 ? one : many}`;
+  };
+  let text = "";
+  const kind = noteKind(note);
+  if (kind === "packing") {
+    const items = packingItems(note);
+    text = items.length
+      ? `${items.filter((item) => item.done).length} of ${items.length} packed`
+      : "Nothing on the list yet";
+  } else if (kind === "homeManual")
+    text = `${count("homeItems", "item")}, ${count("homeHistory", "maintenance record")}`;
+  else if (kind === "photography") text = count("photoGuides", "guide");
+  else text = firstLine(note.body, note.richText);
+  noteSummaries.set(note, text);
+  return text;
+}
 const NOTE_HUBS = {
   homeManual: {
     id: "note_hub_home_manual",
@@ -662,7 +690,7 @@ async function initCloud() {
   if (cloudPromise) return cloudPromise;
   cloudPromise = (async () => {
     try {
-      const { connect } = await import("./cloud.js?v=111-conflicts-inbox-settings");
+      const { connect } = await import("./cloud.js?v=112-cooking-log-recipe-layout");
       const config = DEFAULT_CONFIG;
       cloud = await connect(config, trusted, {
         auth(u) {
@@ -1066,7 +1094,7 @@ function renderTools() {
   $("#tools").innerHTML =
     tab === "todos" || tab === "cars"
       ? ""
-      : `${foodTabs}<input class="search" type="search" placeholder="Search ${searchLabel}" aria-label="Search ${searchLabel}" value="${e(query)}">${chips.length ? `<div class="chips category-tabs" role="tablist" aria-label="${tab === "notes" ? "Note" : "Recipe"} categories">${chips.map(([v, l]) => `<button class="chip ${filter === v ? "active" : ""}" data-filter="${e(v)}" role="tab" aria-selected="${filter === v}">${e(l)}</button>`).join("")}</div>` : ""}${tab === "recipes" && foodView === "ingredients" ? '<button class="secondary manage-tags" id="manageTags">Manage tags</button>' : ""}`;
+      : `${foodTabs}<input class="search" type="search" placeholder="Search ${searchLabel}" aria-label="Search ${searchLabel}" value="${e(query)}">${tab === "recipes" && foodView === "recipes" ? `<button type="button" class="sort-button ${recipeSort === "oldest" ? "active" : ""}" id="recipeSort" aria-label="Sort recipes" title="Sort recipes">${SMALL_ICONS.sort}</button>` : ""}${chips.length ? `<div class="chips category-tabs" role="tablist" aria-label="${tab === "notes" ? "Note" : "Recipe"} categories">${chips.map(([v, l]) => `<button class="chip ${filter === v ? "active" : ""}" data-filter="${e(v)}" role="tab" aria-selected="${filter === v}">${e(l)}</button>`).join("")}</div>` : ""}${tab === "recipes" && foodView === "ingredients" ? '<button class="secondary manage-tags" id="manageTags">Manage tags</button>' : ""}`;
   const search = $(".search");
   if (search)
     search.oninput = (ev) => {
@@ -1093,6 +1121,39 @@ function renderTools() {
   if (tabsEl && previousTabsScroll) tabsEl.scrollLeft = previousTabsScroll;
   if (tabsEl) requestAnimationFrame(() => centerActiveCategory());
   $("#manageTags")?.addEventListener("click", manageIngredientTags);
+  $("#recipeSort")?.addEventListener("click", (event) => openRecipeSort(event.currentTarget));
+}
+// Recipes list order: newest first, or longest since made first.
+const RECIPE_SORT_KEY = "red-ridge-recipe-sort";
+let recipeSort = "newest";
+try {
+  if (localStorage.getItem(RECIPE_SORT_KEY) === "oldest") recipeSort = "oldest";
+} catch {}
+function recipeListMeta(recipe) {
+  const date = lastMade(recipe),
+    since = recipeSort === "oldest" ? sinceLabel(date) : "";
+  return [
+    recipeCategory(recipe),
+    since && cookLog(recipe).length ? `Made ${since}` : dateLabel(date),
+    since && !cookLog(recipe).length ? since : "",
+  ]
+    .filter(Boolean)
+    .join(" • ");
+}
+function openRecipeSort(anchor) {
+  const choose = (value) => () => {
+    recipeSort = value;
+    try {
+      localStorage.setItem(RECIPE_SORT_KEY, value);
+    } catch {}
+    renderTools();
+    renderList();
+    window.scrollTo({ top: 0 });
+  };
+  openMenu(anchor, "Sort recipes", [
+    { label: "Newest first", checked: recipeSort === "newest", action: choose("newest") },
+    { label: "Longest since made", checked: recipeSort === "oldest", action: choose("oldest") },
+  ]);
 }
 function standardListMarkup(activeFilter = filter) {
   let rows = listType({ recipes: "recipe", notes: "note", cars: "car" }[tab]);
@@ -1120,7 +1181,8 @@ function standardListMarkup(activeFilter = filter) {
   else {
     if (activeFilter.startsWith("recipe:"))
       rows = rows.filter((r) => recipeCategory(r) === filteredCategory(activeFilter));
-    rows.sort(byDate);
+    rows.sort((a, b) => lastMade(b).localeCompare(lastMade(a)) || alpha(a, b));
+    if (recipeSort === "oldest") rows.reverse();
   }
   if (query) {
     const q = query.toLowerCase();
@@ -1150,9 +1212,9 @@ function standardListMarkup(activeFilter = filter) {
             : "";
         let meta =
           tab === "recipes"
-            ? [recipeCategory(r), dateLabel(r.date)].filter(Boolean).join(" • ")
+            ? recipeListMeta(r)
             : tab === "notes"
-              ? [noteCategory(r), noteUpdatedLabel(r)].filter(Boolean).join(" • ")
+              ? [noteCategory(r), noteSummary(r)].filter(Boolean).join(" • ")
               : [r.year, r.make, r.model].filter(Boolean).join(" ");
         const thumb =
             tab === "recipes"
@@ -1169,7 +1231,7 @@ function standardListMarkup(activeFilter = filter) {
             coverUrl = photoSource(cover, "thumb");
           return `${divider}<button class="car-card" data-open="${e(r.id)}"><span class="car-card-photo">${coverUrl ? `<img src="${e(coverUrl)}" alt="${e(title(r))}" loading="lazy" decoding="async">` : `<span class="car-photo-placeholder">${icon("cars")}<span>Add a cover photo</span></span>`}${r.photos?.length ? `<span class="photo-count">${r.photos.length} photo${r.photos.length === 1 ? "" : "s"}</span>` : ""}</span><span class="car-card-copy"><strong>${e(title(r))}</strong><span>${e(meta)}</span>${r.owner ? `<span class="small">${e(r.owner)}</span>` : ""}</span></button>`;
         }
-        return `${divider}<button class="band ${isNoteHub(r) ? "note-hub-band" : ""}" data-open="${e(r.id)}" style="${typeof bandColor == "string" ? `--band:${bandColor}` : `--band-top:${bandColor.top};--band-bottom:${bandColor.bottom}`}"><span class="copy"><strong>${r.pinned ? pinIcon : ""}${e(title(r))}</strong><span class="meta">${e(meta)}</span></span>${thumb ? `<img class="thumb" src="${e(thumb)}" alt="" loading="lazy" decoding="async" draggable="false">` : ""}</button>`;
+        return `${divider}<button class="band ${isNoteHub(r) ? "note-hub-band" : ""}" data-open="${e(r.id)}" style="${typeof bandColor == "string" ? `--band:${bandColor}` : `--band-top:${bandColor.top};--band-bottom:${bandColor.bottom}`}"><span class="copy"><strong>${r.pinned ? pinIcon : ""}${e(title(r))}</strong><span class="meta ${tab === "notes" ? "one-line" : ""}">${e(meta)}</span></span>${thumb ? `<img class="thumb" src="${e(thumb)}" alt="" loading="lazy" decoding="async" draggable="false">` : ""}</button>`;
       })
       .join(""),
   };
@@ -1229,15 +1291,30 @@ function renderIngredientList() {
     if (changed) $("#emptyAdd")?.addEventListener("click", () => openEditor(null, "ingredient"));
     return;
   }
+  const withPhoto = rows.filter((item) => photoSource(ingredientCover(item), "thumb")),
+    without = rows.filter((item) => !withPhoto.includes(item)),
+    tagLine = (item) => {
+      const tags = ingredientTagNames(item);
+      return tags.length ? `<span>${e(tags.join(" · "))}</span>` : "";
+    };
   commitList(
-    `<div class="ingredient-grid">${rows
-      .map((item) => {
-        const cover = ingredientCover(item),
-          coverUrl = photoSource(cover, "thumb"),
-          tags = ingredientTagNames(item);
-        return `<button class="ingredient-card" data-open="${e(item.id)}"><span class="ingredient-card-photo">${coverUrl ? `<img src="${e(coverUrl)}" alt="${e(item.title)}" loading="lazy" decoding="async">` : `<span class="ingredient-photo-placeholder ingredient-photo-drop" data-ingredient-photo-drop="${e(item.id)}" ${ingredientTile(item)}>Drop photo here</span>`}</span><span class="ingredient-card-copy"><strong>${e(item.title)}</strong>${tags.length ? `<span>${e(tags.join(" · "))}</span>` : ""}</span></button>`;
-      })
-      .join("")}</div>`,
+    (withPhoto.length
+      ? `<div class="ingredient-grid">${withPhoto
+          .map(
+            (item) =>
+              `<button class="ingredient-card" data-open="${e(item.id)}"><span class="ingredient-card-photo"><img src="${e(photoSource(ingredientCover(item), "thumb"))}" alt="${e(item.title)}" loading="lazy" decoding="async"></span><span class="ingredient-card-copy"><strong>${e(item.title)}</strong>${tagLine(item)}</span></button>`,
+          )
+          .join("")}</div>`
+      : "") +
+      (withPhoto.length && without.length ? '<h2 class="section-label">No photo yet</h2>' : "") +
+      (without.length
+        ? `<div class="ingredient-rows">${without
+            .map(
+              (item) =>
+                `<button class="ingredient-line" data-open="${e(item.id)}" data-ingredient-photo-drop="${e(item.id)}" ${ingredientTile(item)}><span class="ingredient-line-copy"><strong>${e(item.title)}</strong>${tagLine(item)}</span><span class="ingredient-line-drop"></span></button>`,
+            )
+            .join("")}</div>`
+        : ""),
   );
 }
 let suppressListClickUntil = 0,
@@ -1622,14 +1699,18 @@ function bindCategoryPaging() {
   list.addEventListener("pointerup", (event) => finishCategorySwipe(event, true));
   list.addEventListener("pointercancel", (event) => finishCategorySwipe(event, false));
 }
-function photoMarkup(items = [], coverPhotoId = "") {
-  const ordered = items.map((item, index) => ({ item, index }));
+// `skip` holds ids shown elsewhere on the page (cooking log photos); the cover always stays.
+function photoMarkup(items = [], coverPhotoId = "", skip = new Set()) {
+  const cover = items.some((item) => photoKey(item) === coverPhotoId) ? coverPhotoId : photoKey(items[0]);
+  const ordered = items
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => photoKey(item) === cover || !skip.has(photoKey(item)));
   if (coverPhotoId)
     ordered.sort(
       (a, b) => Number(photoKey(b.item) === coverPhotoId) - Number(photoKey(a.item) === coverPhotoId),
     );
   return ordered.length
-    ? `<div class="photos">${ordered
+    ? `<div class="photos" ${ordered.length > 1 ? `data-more="+${ordered.length - 1}"` : ""}>${ordered
         .map(({ item, index }, position) => {
           const url = photoSource(item, "detail");
           return url
@@ -1656,19 +1737,22 @@ const SMALL_ICONS = {
   more: smallIcon(
     '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
   ),
+  sort: smallIcon('<path d="M7 5v14M3.5 15.5 7 19l3.5-3.5M17 19V5M13.5 8.5 17 5l3.5 3.5"/>'),
+  tick: smallIcon('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   pencil: smallIcon('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>'),
   trash: smallIcon('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   cook: smallIcon(
     '<path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2z"/><path d="M8 4c0 1.5 1 1.5 1 3M12 4c0 1.5 1 1.5 1 3M16 4c0 1.5 1 1.5 1 3"/>',
   ),
 };
-// Small menu for less frequent recipe actions (rename, delete), anchored to the ⋯ button.
-function openRecipeMenu(recipe, anchor) {
-  $("#recipeMenu")?.remove();
-  const menu = document.createElement("dialog");
-  menu.id = "recipeMenu";
+// Small menu anchored under a button. Items: { label, icon, danger, checked, action }.
+function openMenu(anchor, label, items) {
+  $("#popupMenu")?.remove();
+  const menu = document.createElement("dialog"),
+    choices = items.some((item) => "checked" in item);
+  menu.id = "popupMenu";
   menu.className = "recipe-menu";
-  menu.innerHTML = `<div role="menu" aria-label="Recipe actions"><button type="button" role="menuitem" data-menu="rename">${SMALL_ICONS.pencil}<span>Rename</span></button><button type="button" role="menuitem" class="danger-item" data-menu="delete">${SMALL_ICONS.trash}<span>Delete recipe</span></button><button type="button" hidden data-close>Close</button></div>`;
+  menu.innerHTML = `<div role="menu" aria-label="${e(label)}">${items.map((item, i) => `<button type="button" role="${choices ? "menuitemradio" : "menuitem"}" ${choices ? `aria-checked="${!!item.checked}"` : ""} class="${item.danger ? "danger-item" : ""}" data-menu="${i}">${choices ? `<span class="menu-tick">${item.checked ? SMALL_ICONS.tick : ""}</span>` : item.icon || ""}<span>${e(item.label)}</span></button>`).join("")}<button type="button" hidden data-close>Close</button></div>`;
   $("#confirm").before(menu);
   const box = anchor.getBoundingClientRect();
   menu.style.top = `${Math.round(box.bottom + 6)}px`;
@@ -1676,7 +1760,7 @@ function openRecipeMenu(recipe, anchor) {
   const close = () => {
     if (menu.open) menu.close();
     menu.remove();
-    anchor.focus({ preventScroll: true });
+    if (anchor.isConnected) anchor.focus({ preventScroll: true });
   };
   menu.querySelector("[data-close]").onclick = close;
   menu.addEventListener("cancel", (event) => {
@@ -1690,12 +1774,16 @@ function openRecipeMenu(recipe, anchor) {
       return;
     }
     close();
-    if (item.dataset.menu === "rename") inlineTitle(recipe);
-    else removeRecord(recipe);
+    items[Number(item.dataset.menu)].action();
   });
   menu.showModal();
   menu.querySelector("[data-menu]").focus();
 }
+const openRecipeMenu = (recipe, anchor) =>
+  openMenu(anchor, "Recipe actions", [
+    { label: "Rename", icon: SMALL_ICONS.pencil, action: () => inlineTitle(recipe) },
+    { label: "Delete recipe", icon: SMALL_ICONS.trash, danger: true, action: () => removeRecord(recipe) },
+  ]);
 // The method as a numbered list, matching the step numbers Cooking Mode shows.
 function methodMarkup(recipe) {
   const steps = recipeSteps(recipe);
@@ -1878,23 +1966,26 @@ function renderDetail() {
   );
   let body = "";
   if (r.type === "recipe") {
-    const servings = Number(r.servings) || 0;
-    body = `${photoMarkup(r.photos, r.coverPhotoId)}<div class="detail-head"><h2>${e(title(r))}</h2></div><p class="sub recipe-meta">${[
+    const servings = Number(r.servings) || 0,
+      log = cookLog(r),
+      side = `${recipeIngredientsMarkup(r)}${reading(r.recipeIngredients?.length ? "Legacy ingredients" : "Ingredients", r.ingredients, r.richText)}`;
+    body = `${photoMarkup(r.photos, r.coverPhotoId, new Set(log.map((entry) => entry.photoId).filter(Boolean)))}<div class="detail-head"><h2>${e(title(r))}</h2></div><p class="sub recipe-meta">${[
       recipeCategory(r),
       servings ? `${servings} ${servings === 1 ? "serving" : "servings"}` : "",
-      dateLabel(r.date),
+      log.length > 1 ? `Made ${log.length} times` : "",
+      `${log.length ? "Last made " : ""}${dateLabel(lastMade(r))}`,
     ]
       .filter(Boolean)
       .map((part) => `<span>${e(part)}</span>`)
       .join(
         "",
-      )}</p>${recipeIngredientsMarkup(r)}${reading(r.recipeIngredients?.length ? "Legacy ingredients" : "Ingredients", r.ingredients, r.richText)}${methodMarkup(r)}${reading("Notes", r.body, r.richText)}`;
+      )}</p><div class="recipe-columns ${side ? "two" : ""}">${side ? `<div class="recipe-side">${side}</div>` : ""}<div class="recipe-main">${methodMarkup(r)}${reading("Notes", r.body, r.richText)}${cookLogMarkup(r)}</div></div>`;
   } else if (r.type === "ingredient") {
     body = ingredientDetailMarkup(r);
   } else if (r.type === "note") {
     body = isNoteHub(r)
       ? renderNoteHub(r)
-      : `<p class="sub">${e(noteCategory(r))}</p><div class="reading ${r.richText ? "rich-reading" : ""}">${r.richText ? linkifyRichHTML(r.body) : linkify(r.body)}</div>`;
+      : `<p class="sub">${e(noteCategory(r))} · ${e(noteUpdatedLabel(r))}</p><div class="reading ${r.richText ? "rich-reading" : ""}">${r.richText ? linkifyRichHTML(r.body) : linkify(r.body)}</div>`;
   } else if (r.type === "car") {
     const logs = listType("maintenance")
         .filter((l) => l.carId === r.id)
@@ -1935,6 +2026,10 @@ function renderDetail() {
   $("#editEntry")?.addEventListener("click", () => openEditor(r));
   $("#shareRecipe")?.addEventListener("click", () => shareRecipeCard(r));
   $$("#detail [data-start-cooking]").forEach((button) => (button.onclick = () => openCookingMode(r)));
+  $("#logCook")?.addEventListener("click", () => openCookLog(r.id));
+  $$("#detail [data-cook-entry]").forEach(
+    (button) => (button.onclick = () => openCookLog(r.id, button.dataset.cookEntry)),
+  );
   $("#deleteEntry")?.addEventListener("click", () => removeRecord(r));
   $("#mergeIngredient")?.addEventListener("click", () => mergeIngredient(r));
   $("#pinNote")?.addEventListener("click", () => save({ ...r, pinned: !r.pinned }));
@@ -2425,7 +2520,10 @@ function setIngredientPhotoDropState(id, state, label) {
   document.querySelectorAll(`[data-ingredient-photo-drop="${CSS.escape(id)}"]`).forEach((target) => {
     target.classList.toggle("drag-over", state === "drag");
     target.classList.toggle("uploading", state === "upload");
-    target.textContent = label || "Drop photo here";
+    // Compact rows keep their name and show the message beside it.
+    const message = target.querySelector(".ingredient-line-drop");
+    if (message) message.textContent = label || "";
+    else target.textContent = label || "Drop photo here";
   });
 }
 async function saveDroppedIngredientPhoto(id, file) {
@@ -2515,7 +2613,7 @@ function ingredientDatalist(drafts) {
     .join("")}</datalist>`;
 }
 function recipeIngredientRow(item = {}) {
-  return `<div class="recipe-ingredient-row" draggable="true" data-row-id="${e(item.id || crypto.randomUUID())}"><button type="button" class="ingredient-drag" aria-label="Move ingredient">⋮⋮</button><label><input aria-label="Amount" name="ingredientAmount" value="${e(item.amount || "")}" maxlength="100" placeholder="Amount"></label><label class="ingredient-name-field"><input aria-label="Ingredient" name="ingredientName" value="${e(item.ingredientId ? ingredientName(item.ingredientId) : item.name || "")}" data-ingredient-id="${e(item.ingredientId || "")}" list="ingredient-options" maxlength="200" autocomplete="off" placeholder="Ingredient"><button type="button" class="inline-ingredient-add" hidden></button></label><label><input aria-label="Notes" name="ingredientNotes" value="${e(item.notes || "")}" maxlength="300" placeholder="Notes"></label><button type="button" class="ingredient-remove" aria-label="Remove ingredient">×</button></div>`;
+  return `<div class="recipe-ingredient-row ${item.ingredientId || item.name || item.amount ? "" : "open"}" draggable="true" data-row-id="${e(item.id || crypto.randomUUID())}"><button type="button" class="ingredient-drag" aria-label="Move ingredient">⋮⋮</button><button type="button" class="ingredient-summary"></button><label class="ingredient-amount-field"><input aria-label="Amount" name="ingredientAmount" value="${e(item.amount || "")}" maxlength="100" placeholder="Amount"></label><label class="ingredient-name-field"><input aria-label="Ingredient" name="ingredientName" value="${e(item.ingredientId ? ingredientName(item.ingredientId) : item.name || "")}" data-ingredient-id="${e(item.ingredientId || "")}" list="ingredient-options" maxlength="200" autocomplete="off" placeholder="Ingredient"><button type="button" class="inline-ingredient-add" hidden></button></label><label class="ingredient-notes-field"><input aria-label="Notes" name="ingredientNotes" value="${e(item.notes || "")}" maxlength="300" placeholder="Notes"></label><button type="button" class="ingredient-remove" aria-label="Remove ingredient">×</button><button type="button" class="ingredient-done">Done</button></div>`;
 }
 function recipeIngredientEditor(recipe) {
   const rows = recipe.recipeIngredients?.length ? recipe.recipeIngredients : [{}];
@@ -2528,15 +2626,31 @@ function bindRecipeIngredientEditor(form, drafts, markDirty) {
     form.querySelector("#ingredient-options")?.remove();
     container.insertAdjacentHTML("afterend", ingredientDatalist(drafts));
   };
+  const openRow = (row) => {
+    for (const other of container.children) other.classList.toggle("open", other === row);
+  };
   const bindRow = (row) => {
     const input = row.querySelector("[name=ingredientName]"),
       add = row.querySelector(".inline-ingredient-add");
+    // On a phone each ingredient is one line until it is tapped (see .ingredient-summary).
+    const value = (name) => row.querySelector(`[name=${name}]`).value.trim(),
+      summary = row.querySelector(".ingredient-summary"),
+      summarize = () => {
+        const name = value("ingredientName"),
+          note = !add.hidden ? "Not in Ingredients yet" : value("ingredientNotes");
+        summary.classList.toggle("unresolved", !add.hidden);
+        summary.innerHTML = `<strong>${e(name || "New ingredient")}</strong><span class="summary-amount">${e(value("ingredientAmount"))}</span>${note ? `<small>${e(note)}</small>` : ""}`;
+      };
+    summary.onclick = () => openRow(row);
+    row.querySelector(".ingredient-done").onclick = () => row.classList.remove("open");
+    row.addEventListener("input", summarize);
     const resolve = () => {
       const match = ingredientLookup(input.value, drafts);
       input.dataset.ingredientId = match?.id || "";
       const name = input.value.trim();
       add.hidden = !name || !!match;
       add.textContent = name ? `Add “${name}” to Ingredients` : "";
+      summarize();
     };
     input.addEventListener("input", () => {
       resolve();
@@ -2571,6 +2685,7 @@ function bindRecipeIngredientEditor(form, drafts, markDirty) {
         refreshOptions();
       }
       add.hidden = true;
+      summarize();
       markDirty();
     };
     row.querySelector(".ingredient-remove").onclick = () => {
@@ -2586,7 +2701,10 @@ function bindRecipeIngredientEditor(form, drafts, markDirty) {
   container.querySelectorAll(".recipe-ingredient-row").forEach(bindRow);
   $("#addIngredientRow").onclick = () => {
     container.insertAdjacentHTML("beforeend", recipeIngredientRow());
-    bindRow(container.lastElementChild);
+    const row = container.lastElementChild;
+    bindRow(row);
+    openRow(row);
+    row.querySelector("[name=ingredientAmount]").focus();
     markDirty();
   };
   let dragged = null;
@@ -2635,6 +2753,7 @@ function collectRecipeIngredients(form, drafts) {
     if (!amount && !name && !notes) continue;
     let item = ingredientLookup(name, drafts);
     if (!item && input.dataset.ingredientId) item = get(input.dataset.ingredientId);
+    if (!item) row.classList.add("open");
     if (!item) throw Error(`Choose “${name || "the ingredient"}” from the list or add it to Ingredients.`);
     result.push({ id: row.dataset.rowId || crypto.randomUUID(), ingredientId: item.id, amount, notes });
   }
@@ -2751,7 +2870,7 @@ function openEditor(record = null, kind = null, carId = null, prefill = null) {
         ? field("cost", "Cost (USD)", r.cost, "number") + field("provider", "Shop / provider", r.provider)
         : "") +
       area("body", "Notes", r.body);
-  const maxPhotos = type === "car" ? 100 : type === "ingredient" ? 1 : 12;
+  const maxPhotos = type === "car" ? 100 : type === "ingredient" ? 1 : type === "recipe" ? 50 : 12;
   if (["recipe", "ingredient", "car", "maintenance"].includes(type))
     fields += `<label class="photo-drop-zone" id="photoDropZone"><input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" ${maxPhotos > 1 ? "multiple" : ""}><span class="photo-drop-icon" aria-hidden="true">+</span><strong>${maxPhotos > 1 ? "Drop photos here or choose files" : "Drop a photo here or choose a file"}</strong><span>JPEG, PNG, WebP, or AVIF</span></label><p class="small">Photos up to 8 MB keep their original dimensions. Larger photos are scaled down until they fit. Images are never enlarged.${maxPhotos > 1 ? ` Select multiple photos at once. Up to ${maxPhotos} per entry.` : ""}</p><div id="attachments" class="photos"></div>`;
   const heading = `${record ? "Edit" : "New"} ${{ recipe: "recipe entry", ingredient: "ingredient", note: "note", car: "car", todo: "To-Do", maintenance: "maintenance log", reminder: "reminder" }[type]}`,
@@ -3362,8 +3481,8 @@ function loadMediaTools() {
   host.inert = true;
   host.setAttribute("aria-busy", "true");
   mediaToolsPromise = Promise.all([
-    import("./image-resizer.mjs?v=111-conflicts-inbox-settings"),
-    import("./video-converter.mjs?v=111-conflicts-inbox-settings"),
+    import("./image-resizer.mjs?v=112-cooking-log-recipe-layout"),
+    import("./video-converter.mjs?v=112-cooking-log-recipe-layout"),
   ])
     .then(([{ setupImageResizer }, { setupVideoConverter }]) => {
       setupImageResizer($("#image-tools"));

@@ -12,9 +12,9 @@ import {
   title,
   toast,
   withViewTransition,
-} from "./app.js?v=111-conflicts-inbox-settings";
-import { escapeHTML as e } from "./core.mjs?v=111-conflicts-inbox-settings";
-import { hubArray } from "./note-hubs.mjs?v=111-conflicts-inbox-settings";
+} from "./app.js?v=112-cooking-log-recipe-layout";
+import { escapeHTML as e } from "./core.mjs?v=112-cooking-log-recipe-layout";
+import { hubArray } from "./note-hubs.mjs?v=112-cooking-log-recipe-layout";
 let photoViewerState = null;
 const prefetchedPhotoUrls = new Set();
 function prefetchAdjacentPhotos(record, index) {

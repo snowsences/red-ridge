@@ -10,16 +10,16 @@ import {
   records,
   serverRecords,
   toast,
-} from "./app.js?v=111-conflicts-inbox-settings";
+} from "./app.js?v=112-cooking-log-recipe-layout";
 import {
   conflictKeys,
   equalValue,
   escapeHTML as e,
   localDate,
   mergeVersions,
-} from "./core.mjs?v=111-conflicts-inbox-settings";
-import { plainRichText } from "./rich-text.mjs?v=111-conflicts-inbox-settings";
-import { downloadBlob } from "./settings.mjs?v=111-conflicts-inbox-settings";
+} from "./core.mjs?v=112-cooking-log-recipe-layout";
+import { plainRichText } from "./rich-text.mjs?v=112-cooking-log-recipe-layout";
+import { downloadBlob } from "./settings.mjs?v=112-cooking-log-recipe-layout";
 
 const TYPE_LABELS = {
   recipe: "Recipe",
@@ -34,6 +34,7 @@ const TYPE_LABELS = {
 };
 const FIELD_LABELS = {
   body: "Notes",
+  cookLog: "Cooking log",
   recipeIngredients: "Ingredients",
   cookingIngredients: "Cooking Mode amounts",
   ingredients: "Legacy ingredients",
@@ -80,7 +81,14 @@ function displayValue(key, record, other) {
   const theirs = Array.isArray(other?.[key]) ? other[key] : [];
   const names = value
     .filter((item) => !theirs.some((x) => equalValue(x, item)))
-    .map((item) => (typeof item === "string" ? item : item?.title || item?.name || item?.text || ""))
+    .map((item) =>
+      typeof item === "string"
+        ? item
+        : item?.title ||
+          item?.name ||
+          item?.text ||
+          [item?.date && dateLabel(item.date), item?.note].filter(Boolean).join(" · "),
+    )
     .filter(Boolean);
   return `${value.length} item${value.length === 1 ? "" : "s"}${names.length ? `, different here:\n${names.join("\n")}` : ""}`;
 }

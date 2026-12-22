@@ -475,7 +475,13 @@ export function validateRecordLimits(r) {
         `${key[0].toUpperCase() + key.slice(1)} is too long: ${r[key].length.toLocaleString("en-US")} characters, and the limit is ${max.toLocaleString("en-US")}.`,
       );
   }
-  for (const [key, max] of Object.entries({ photos: 100, recipeIngredients: 200, aliases: 100, tagIds: 100 }))
+  for (const [key, max] of Object.entries({
+    photos: 100,
+    recipeIngredients: 200,
+    aliases: 100,
+    tagIds: 100,
+    cookLog: 1000,
+  }))
     if (key in r && (!Array.isArray(r[key]) || r[key].length > max))
       throw Error("Too many or invalid " + key + " in " + r.title);
   for (const key of ["deleted", "richText", "pinned", "hidden", "done"])
@@ -487,6 +493,24 @@ export function validateRecordLimits(r) {
     if (key in r && (!Number.isFinite(r[key]) || r[key] < min || r[key] > max))
       throw Error("Invalid " + key + " in " + r.title);
   return r;
+}
+
+// Cooking log: each time a recipe was made, newest first. An entry's photo is stored with the
+// recipe's other photos and linked by id, so galleries and backups need no special handling.
+export const cookLog = (recipe) =>
+  (Array.isArray(recipe?.cookLog) ? recipe.cookLog : [])
+    .filter((entry) => entry && typeof entry.date === "string")
+    .sort((a, b) => b.date.localeCompare(a.date));
+// The latest logged date, or the recipe's own date until something is logged.
+export const lastMade = (recipe) => cookLog(recipe)[0]?.date || recipe?.date || "";
+export function sinceLabel(date, today = localDate()) {
+  const days = Math.round((Date.parse(today) - Date.parse(date)) / 86400000);
+  if (!Number.isFinite(days) || days < 0) return "";
+  if (days < 2) return days ? "yesterday" : "today";
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  if (days < 730) return `${Math.floor(days / 30.44)} months ago`;
+  return `${Math.floor(days / 365.25)} years ago`;
 }
 
 const fractionChars = {

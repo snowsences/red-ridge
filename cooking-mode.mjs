@@ -9,8 +9,9 @@ import {
   recipeScales,
   renderDetail,
   toast,
-} from "./app.js?v=111-conflicts-inbox-settings";
-import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=111-conflicts-inbox-settings";
+} from "./app.js?v=112-cooking-log-recipe-layout";
+import { openCookLog } from "./cook-log.mjs?v=112-cooking-log-recipe-layout";
+import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=112-cooking-log-recipe-layout";
 import {
   amountMismatches,
   amountSegments,
@@ -20,8 +21,8 @@ import {
   splitPlainSteps,
   ingredientsForStep,
   stripEnumerator,
-} from "./cooking-steps.mjs?v=111-conflicts-inbox-settings";
-import { sanitizeRichHTML } from "./rich-text.mjs?v=111-conflicts-inbox-settings";
+} from "./cooking-steps.mjs?v=112-cooking-log-recipe-layout";
+import { sanitizeRichHTML } from "./rich-text.mjs?v=112-cooking-log-recipe-layout";
 
 const SIZE_KEY = "red-ridge-cook-size",
   RESUME_KEY = "red-ridge-cooking",
@@ -373,11 +374,13 @@ export async function openCookingMode(recipe) {
   };
   const ingredientRow = (item) =>
     `<li><button type="button" class="cook-check ${checked.has(item.id) ? "checked" : ""}" data-check="${e(item.id)}" aria-pressed="${checked.has(item.id)}"><span class="cook-box">${ICON.check}</span><span class="cook-ing"><span class="ing-line"><span class="ing-name">${e(item.name)}</span> <span class="ing-amount">${e(amount(item))}</span></span>${item.notes ? `<small>${e(item.notes)}</small>` : ""}</span></button></li>`;
+  // Id of the cooking log entry added from the last screen, so a second tap edits it.
+  let logged = "";
   const screenHTML = (screen) => {
     if (screen.kind === "ready")
       return `<p class="cook-kicker">Get ready</p><h2 class="cook-ready-title">Gather your ingredients</h2>${base || items.length ? scaleControl() : ""}${items.length ? `<ul class="cook-checklist">${items.map(ingredientRow).join("")}</ul>` : ""}${legacyIngredients ? `<div class="cook-legacy">${recipe.richText ? sanitizeRichHTML(legacyIngredients) : linkify(legacyIngredients).replace(/\n/g, "<br>")}</div>` : ""}`;
     if (screen.kind === "done")
-      return `<p class="cook-kicker">All steps done</p><h2 class="cook-ready-title">Enjoy your ${e(recipe.title)}</h2>${notes ? `<h3 class="cook-subhead">Notes</h3><div class="cook-notes">${recipe.richText ? sanitizeRichHTML(notes) : linkify(notes).replace(/\n/g, "<br>")}</div>` : ""}`;
+      return `<p class="cook-kicker">All steps done</p><h2 class="cook-ready-title">Enjoy your ${e(recipe.title)}</h2>${logged ? `<button type="button" class="cook-log-button logged" data-log-cook>${ICON.check}<span>Added to your cooking log</span></button>` : `<button type="button" class="cook-log-button" data-log-cook>${ICON.plus}<span>I made this</span></button>`}${notes ? `<h3 class="cook-subhead">Notes</h3><div class="cook-notes">${recipe.richText ? sanitizeRichHTML(notes) : linkify(notes).replace(/\n/g, "<br>")}</div>` : ""}`;
     const running = new Set(
       timers.filter((t) => t.step === screen.number && t.end > Date.now()).map((t) => t.total),
     );
@@ -447,6 +450,13 @@ export async function openCookingMode(recipe) {
       checked.has(id) ? checked.delete(id) : checked.add(id);
       check.classList.toggle("checked", checked.has(id));
       check.setAttribute("aria-pressed", String(checked.has(id)));
+      return;
+    }
+    if (event.target.closest("[data-log-cook]")) {
+      openCookLog(recipe.id, logged, (id) => {
+        logged = id;
+        if (screens[index].kind === "done") show(index);
+      });
       return;
     }
     const startButton = event.target.closest("[data-start-timer]");
