@@ -23,8 +23,8 @@ import {
   tab,
   toast,
   writeViewHistory,
-} from "./app.js?v=109-chatgpt-ingredients";
-import { todoColorSlots, todoRowColors } from "./colors.mjs?v=109-chatgpt-ingredients";
+} from "./app.js?v=110-cooking-step-ingredients";
+import { todoColorSlots, todoRowColors } from "./colors.mjs?v=110-cooking-step-ingredients";
 import {
   completeReminderRecords,
   equalValue,
@@ -35,10 +35,10 @@ import {
   monthlyDate,
   shiftDate,
   snoozedTodoDate,
-} from "./core.mjs?v=109-chatgpt-ingredients";
-import { icon } from "./icons.mjs?v=109-chatgpt-ingredients";
-import { hubArray } from "./note-hubs.mjs?v=109-chatgpt-ingredients";
-import { renderSettings } from "./settings.mjs?v=109-chatgpt-ingredients";
+} from "./core.mjs?v=110-cooking-step-ingredients";
+import { icon } from "./icons.mjs?v=110-cooking-step-ingredients";
+import { hubArray } from "./note-hubs.mjs?v=110-cooking-step-ingredients";
+import { renderSettings } from "./settings.mjs?v=110-cooking-step-ingredients";
 function shortTodoDate(date) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ""));
   return m ? `${m[2]}/${m[3]}/${m[1].slice(2)}` : "";

@@ -8,7 +8,7 @@ import {
   onAuthStateChanged,
   signOut,
 } from "./vendor/firebase-auth.js";
-import { OWNER, reconcileRecord, equalValue } from "./core.mjs?v=109-chatgpt-ingredients";
+import { OWNER, reconcileRecord, equalValue } from "./core.mjs?v=110-cooking-step-ingredients";
 // Firestore is the largest bundle; signed-out visitors never need it. A saved session starts the download
 // alongside Auth so returning users are not slowed down by loading the two one after the other.
 let firestoreModule = null;

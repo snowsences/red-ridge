@@ -4,6 +4,7 @@ import {
   splitPlainSteps,
   mentionsIngredient,
   stepIngredientNames,
+  ingredientsForStep,
   findDurations,
   formatClock,
 } from "../cooking-steps.mjs";
@@ -89,4 +90,19 @@ test("a shorter match inside a longer ingredient name is ignored", () => {
     "Tomato paste",
     "Crushed tomatoes",
   ]);
+});
+
+test("step metadata overrides inference, including prepared items and empty lists", () => {
+  const items = [{name:"Chocolate (dark)",amount:"7.5 oz"}];
+  const step = "Add chopped chocolate.";
+  const explicit = [{text:step,items:[{name:"Dark chocolate",amount:"213 g"},{name:"Prepared custard",amount:"926 g"}]}];
+  assert.deepEqual(ingredientsForStep(step, items, explicit).map(i=>i.amount), ["213 g","926 g"]);
+  assert.deepEqual(ingredientsForStep(step, items, [{text:step,items:[]}]), []);
+  assert.deepEqual(ingredientsForStep("Add the chopped chocolate.",items,explicit).map(i=>i.name),["Chocolate (dark)"]);
+});
+test("fallback matches aliases and finds split quantities", () => {
+  const items = [{name:"Heavy whipping cream",amount:"3 cups"},{name:"Chocolate (dark)",amount:"7.5 oz"},{name:"Cacao powder",aliases:["Cocoa powder"],amount:"24 g"},{name:"Granulated sugar",amount:"335 g"}];
+  assert.deepEqual(ingredientsForStep("Warm 1 cup cream with cocoa powder. Add chopped chocolate. Stir in another 1/2 cup cream.",items).map(i=>[i.name,i.stepAmounts]),[
+    ["Heavy whipping cream",["1 cup","1/2 cup"]],["Chocolate (dark)",[]],["Cacao powder",[]]]);
+  assert.deepEqual(ingredientsForStep("Add 35 g additional sugar and 1 1/2 cups cream.",items).map(i=>i.stepAmounts),[["1 1/2 cups"],["35 g"]]);
 });

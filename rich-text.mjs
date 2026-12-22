@@ -1,5 +1,5 @@
-import { $$, field } from "./app.js?v=109-chatgpt-ingredients";
-import { escapeHTML as e, linkify } from "./core.mjs?v=109-chatgpt-ingredients";
+import { $$, field } from "./app.js?v=110-cooking-step-ingredients";
+import { escapeHTML as e, linkify } from "./core.mjs?v=110-cooking-step-ingredients";
 const RICH_TAGS = new Set(["A", "B", "BLOCKQUOTE", "BR", "DIV", "LI", "OL", "P", "STRONG", "UL"]);
 function sanitizeRichHTML(value) {
   const template = document.createElement("template");

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   planRecipe,
+  planCookingIngredients,
+  stepsRecipeId,
   recipeId,
   photoRecipeId,
   canAttachPhoto,
@@ -116,4 +118,18 @@ test("cover update preserves recipe fields and is idempotent even after photo re
     assert.equal(canAttachPhoto(r), false);
     assert.deepEqual(planCoverPhoto(r, photo, manifest, "x"), []);
   }
+});
+
+test("explicit step metadata persists on import and companions preserve user edits", () => {
+  const input = {...recipe,stepIngredients:[[{name:"Prepared pasta",amount:"200 g"}],[]]};
+  const record = planRecipe(input,filename,context()).at(-1).value;
+  assert.deepEqual(record.cookingIngredients,[{text:"Cook pasta.",items:[{name:"Prepared pasta",amount:"200 g"}]},{text:"Add lemon.",items:[]}]);
+  const old = {...record, method:"My edited method",cookingIngredients:undefined};
+  const ops=planCookingIngredients(old,input,"now");
+  assert.equal(ops[0].value.method,"My edited method");
+  assert.equal(ops[0].base,old);
+  assert.deepEqual(planCookingIngredients(ops[0].value,input,"later"),[]);
+  assert.deepEqual(planCookingIngredients({...old,deleted:true},input,"later"),[]);
+  assert.equal(stepsRecipeId(filename.replace(".json",".steps.json")),recipeId(filename));
+  assert.throws(()=>planRecipe({...input,stepIngredients:[[]]},filename,context()));
 });

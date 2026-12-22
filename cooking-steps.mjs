@@ -119,6 +119,58 @@ export function stepIngredientNames(stepText, names) {
   );
 }
 
+
+function ingredientVariants(item) {
+  const name = String(item.name || "").trim();
+  return [...new Set([name, ...(item.aliases || []), name.replace(/\s*\([^)]*\)/g, "").trim(),
+    name.split(",")[0].trim()].filter(Boolean))];
+}
+const STEP_QUANTITY = "(?:\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|\\d+(?:\\.\\d+)?\\s*[¼½¾⅓⅔⅛⅜⅝⅞]|[¼½¾⅓⅔⅛⅜⅝⅞]|\\d+(?:\\.\\d+)?|\\.\\d+)";
+const STEP_UNIT = "(?:tablespoons?|teaspoons?|tbsp\\.?|tsp\\.?|cups?|ounces?|oz\\.?|pounds?|lbs?\\.?|kilograms?|kg|grams?|g|milliliters?|ml|liters?|litres?|l|pinches?|cloves?|packets?|sticks?)";
+const PREP_WORD = "(?:additional|extra|remaining|more|chopped|finely|roughly|fresh|softened|melted|cold|warm|hot|divided|of)";
+function stepQuantities(text, variants) {
+  const phrases = new Set();
+  for (const variant of variants) {
+    const words = normalize(variant).trim().split(" ").filter(Boolean);
+    for (let size = words.length; size >= 1; size--) {
+      const tail = words.slice(-size);
+      if (size === 1 && words.length > 1 && (GENERIC.has(tail[0]) || tail[0].length < 3)) continue;
+      phrases.add(tail.map((word) => stem(word) + "(?:es|s)?").join("[\\s-]+"));
+    }
+  }
+  if (!phrases.size) return [];
+  const alternatives = [...phrases].sort((a, b) => b.length - a.length).join("|");
+  const pattern = new RegExp(
+    "(?<![\\w/.-])(" + STEP_QUANTITY + ")\\s*(?:(" + STEP_UNIT + ")(?![a-z])\\s*)?" +
+    "(?:" + PREP_WORD + "\\s+)*(?:" + alternatives + ")\\b",
+    "gi",
+  );
+  return [...text.matchAll(pattern)].map((match) => [match[1], match[2]].filter(Boolean).join(" "));
+}
+
+// Best-effort fallback for older recipes. Prefer explicit lists for new recipes.
+export function stepIngredientItems(stepText, items) {
+  const text = String(stepText || "").replace(/^\s*[A-Z][A-Z &-]+:\s*/, "");
+  const variants = items.map(ingredientVariants);
+  const names = [...new Set(variants.flat())];
+  const hits = new Set(stepIngredientNames(text, names));
+  return items.flatMap((item, i) => {
+    if (!variants[i].some((name) => hits.has(name))) return [];
+    return [{ ...item, stepAmounts: stepQuantities(text, variants[i]) }];
+  });
+}
+
+const stepKey = (text) => stripEnumerator(String(text || "")).replace(/\s+/g, " ").trim();
+
+// Match by text rather than index: inserting or editing a step cannot silently
+// move its quantities to a different step. An explicit empty list is intentional.
+export function ingredientsForStep(stepText, items, explicit = []) {
+  const matches = Array.isArray(explicit) ? explicit.filter((step) => stepKey(step.text) === stepKey(stepText)) : [];
+  if (matches.length === 1 && Array.isArray(matches[0].items))
+    return matches[0].items.map((item) => ({ ...item, explicit: true, stepAmounts: [] }));
+  return stepIngredientItems(stepText, items);
+}
+
 const NUMBER_WORDS = {
   a: 1,
   an: 1,

@@ -12,9 +12,9 @@ import {
   title,
   toast,
   withViewTransition,
-} from "./app.js?v=109-chatgpt-ingredients";
-import { escapeHTML as e } from "./core.mjs?v=109-chatgpt-ingredients";
-import { hubArray } from "./note-hubs.mjs?v=109-chatgpt-ingredients";
+} from "./app.js?v=110-cooking-step-ingredients";
+import { escapeHTML as e } from "./core.mjs?v=110-cooking-step-ingredients";
+import { hubArray } from "./note-hubs.mjs?v=110-cooking-step-ingredients";
 let photoViewerState = null;
 const prefetchedPhotoUrls = new Set();
 function prefetchAdjacentPhotos(record, index) {

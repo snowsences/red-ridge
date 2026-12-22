@@ -88,6 +88,39 @@ export function planCoverPhoto(record, photo, manifest, stamp) {
     },
   ];
 }
+
+export function parseCookingIngredients(input) {
+  if (input.stepIngredients == null) return undefined;
+  if (!Array.isArray(input.method) || !Array.isArray(input.stepIngredients) ||
+      input.method.length !== input.stepIngredients.length || input.method.length > 200)
+    throw Error("Expected stepIngredients aligned with method");
+  return input.method.map((text, i) => {
+    const items = input.stepIngredients[i];
+    if (!Array.isArray(items) || items.length > 100) throw Error("Invalid step ingredients");
+    return {
+      text: field(text, "step text", 20000, true),
+      items: items.map((item) => {
+        if (!item || typeof item !== "object") throw Error("Invalid step ingredient");
+        return { name: field(item.name, "step ingredient name", 200, true),
+          amount: field(item.amount, "step ingredient amount", 100) };
+      }),
+    };
+  });
+}
+export function stepsRecipeId(filename) {
+  return typeof filename === "string" && filename.endsWith(".steps.json")
+    ? recipeId(filename.replace(/\.steps\.json$/, ".json")) : null;
+}
+// A metadata-only companion for an already imported recipe. Never replace
+// its method, ingredient list, notes, photos or other user edits.
+export function planCookingIngredients(record, input, stamp) {
+  if (!record || record.type !== "recipe" || record.deleted || record.cookingIngredients) return [];
+  if (input?.version !== 1) throw Error("Invalid cooking metadata version");
+  const cookingIngredients = parseCookingIngredients(input);
+  if (!cookingIngredients) throw Error("Missing step ingredients");
+  return [{ id: record.id, base: record, value: { ...record, cookingIngredients, updatedAt: stamp } }];
+}
+
 export function planRecipe(input, filename, { ingredients, get, date, stamp, uuid }) {
   const id = recipeId(filename);
   if (!id) throw Error("Invalid recipe filename");
@@ -177,6 +210,8 @@ export function planRecipe(input, filename, { ingredients, get, date, stamp, uui
     updatedAt: stamp,
   };
   if (input.servings != null) recipe.servings = input.servings;
+  const cookingIngredients = parseCookingIngredients(input);
+  if (cookingIngredients) recipe.cookingIngredients = cookingIngredients;
   ops.push({ id, value: recipe, base: null });
   return ops;
 }
@@ -415,6 +450,23 @@ export function createRecipeInbox({ ready, ingredients, allIngredients = ingredi
           if (errors.length >= 5) break;
         }
       }
+
+      // Optional step metadata for recipes that were already imported.
+      for (const file of entries) {
+        if (errors.length >= 5 || !(await stillOwn())) break;
+        const id = stepsRecipeId(file.name || ""), record = id && get(id);
+        if (file.type !== "file" || !record || record.deleted || record.cookingIngredients) continue;
+        try {
+          if (file.size > 160000) throw Error("Step metadata file is too large");
+          const input = await request("/contents/inbox/" + encodeURIComponent(file.name), credential, true);
+          if (!(await stillOwn())) break;
+          const ops = planCookingIngredients(get(id), input, new Date().toISOString());
+          if (ops.length) await persist(ops, { waitForServer: true });
+        } catch (err) {
+          errors.push(file.name + ": " + err.message);
+        }
+      }
+
       // Process companions after recipes; older clients ignore these filenames.
       for (const file of entries) {
         if (errors.length >= 5 || !(await stillOwn())) break;

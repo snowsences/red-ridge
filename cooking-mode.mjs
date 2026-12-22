@@ -1,16 +1,16 @@
 // Cooking Mode: one recipe step per screen, sized to read from a phone propped on the counter.
 // Tap the right side (or swipe left) for the next step, the left side for the previous one.
 // The screen is kept awake while it is open, and times in a step can start a timer.
-import { $, ask, ingredientName, recipeScales, renderDetail, toast } from "./app.js?v=109-chatgpt-ingredients";
-import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=109-chatgpt-ingredients";
+import { $, ask, get, ingredientName, recipeScales, renderDetail, toast } from "./app.js?v=110-cooking-step-ingredients";
+import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=110-cooking-step-ingredients";
 import {
   findDurations,
   formatClock,
   splitPlainSteps,
-  stepIngredientNames,
+  ingredientsForStep,
   stripEnumerator,
-} from "./cooking-steps.mjs?v=109-chatgpt-ingredients";
-import { sanitizeRichHTML } from "./rich-text.mjs?v=109-chatgpt-ingredients";
+} from "./cooking-steps.mjs?v=110-cooking-step-ingredients";
+import { sanitizeRichHTML } from "./rich-text.mjs?v=110-cooking-step-ingredients";
 
 const SIZE_KEY = "red-ridge-cook-size",
   RESUME_KEY = "red-ridge-cooking",
@@ -113,8 +113,12 @@ export async function openCookingMode(recipe) {
   const items = (recipe.recipeIngredients || []).map((item) => ({
     ...item,
     name: ingredientName(item.ingredientId),
+    aliases: get(item.ingredientId)?.aliases || [],
   }));
-  const names = items.map((item) => item.name);
+  const stepItems = steps.map((step) => ingredientsForStep(step.text, items, recipe.cookingIngredients));
+  const repeatedItems = new Set(items.filter((item) =>
+    stepItems.filter((rows) => rows.some((row) => !row.explicit && row.id === item.id)).length > 1,
+  ).map((item) => item.id));
   const legacyIngredients = String(recipe.ingredients || "").trim();
   const hasReady = items.length > 0 || !!legacyIngredients;
   const notes = String(recipe.body || "").trim();
@@ -125,10 +129,7 @@ export async function openCookingMode(recipe) {
       kind: "step",
       number: i + 1,
       ...step,
-      items: (() => {
-        const hits = new Set(stepIngredientNames(step.text, names));
-        return items.filter((item) => hits.has(item.name));
-      })(),
+      items: stepItems[i],
       timers: findDurations(step.text),
     })),
     { kind: "done" },
@@ -287,6 +288,11 @@ export async function openCookingMode(recipe) {
   // ---- Screens ---------------------------------------------------------------------------
   const factor = () => recipeScales.get(recipe.id) || 1;
   const amount = (item) => scaleIngredientAmount(item.amount, factor());
+  const stepAmount = (item) => {
+    if (item.explicit) return /\b(?:batch|portion|half)\b/i.test(item.amount) ? item.amount : amount(item);
+    if (item.stepAmounts.length) return item.stepAmounts.map((value) => scaleIngredientAmount(value, factor())).join(" + ");
+    return amount(item) + (repeatedItems.has(item.id) && item.amount ? " (recipe total)" : "");
+  };
   const base = Number(recipe.servings) || 0;
   const scaleControl = () => {
     const f = factor();
@@ -315,7 +321,7 @@ export async function openCookingMode(recipe) {
               )
               .join(
                 "",
-              )}${screen.items.length ? `<ul class="cook-step-ings" aria-label="Ingredients in this step">${screen.items.map((item) => `<li class="ing-line"><span class="ing-name">${e(item.name)}</span> <span class="ing-amount">${e(amount(item))}</span></li>`).join("")}</ul>` : ""}</div>`
+              )}${screen.items.length ? `<ul class="cook-step-ings" aria-label="Ingredients in this step">${screen.items.map((item) => `<li class="ing-line"><span class="ing-name">${e(item.name)}</span> <span class="ing-amount">${e(stepAmount(item))}</span></li>`).join("")}</ul>` : ""}</div>`
           : ""
       }`;
   };

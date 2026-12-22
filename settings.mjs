@@ -25,7 +25,7 @@ import {
   trusted,
   uploadCloudinary,
   user,
-} from "./app.js?v=109-chatgpt-ingredients";
+} from "./app.js?v=110-cooking-step-ingredients";
 import {
   equalValue,
   escapeHTML as e,
@@ -34,8 +34,8 @@ import {
   photoContainers,
   splitOperations,
   validateBackup,
-} from "./core.mjs?v=109-chatgpt-ingredients";
-import { cancelSchedule, nextScheduleDate } from "./todos.mjs?v=109-chatgpt-ingredients";
+} from "./core.mjs?v=110-cooking-step-ingredients";
+import { cancelSchedule, nextScheduleDate } from "./todos.mjs?v=110-cooking-step-ingredients";
 function todoSettingsCard() {
   const schedules = listType("todoSchedule").filter((schedule) => !schedule.cancelledOn);
   return `<section class="setting-card" style="--band:#e05c68"><h2>To-Do settings</h2><h3>Reminders</h3>${schedules.length ? `<div class="setting-reminders">${schedules.map((schedule) => `<div class="setting-reminder"><div><strong>${e(schedule.title)}</strong><span>Every ${schedule.intervalMonths} month${schedule.intervalMonths === 1 ? "" : "s"} · Next ${e(dateLabel(nextScheduleDate(schedule)))}</span></div><button class="ghost" data-cancel-schedule="${e(schedule.id)}">Cancel</button></div>`).join("")}</div>` : '<p class="small">No recurring reminders.</p>'}</section>`;

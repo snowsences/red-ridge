@@ -1,4 +1,4 @@
-import { createNoteClipper } from "./note-clipper.mjs?v=109-chatgpt-ingredients";
+import { createNoteClipper } from "./note-clipper.mjs?v=110-cooking-step-ingredients";
 import {
   DEFAULT_CONFIG,
   PALETTES,
@@ -20,8 +20,8 @@ import {
   odometerHistory,
   snoozedTodoDate,
   shiftDate,
-} from "./core.mjs?v=109-chatgpt-ingredients";
-import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=109-chatgpt-ingredients";
+} from "./core.mjs?v=110-cooking-step-ingredients";
+import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=110-cooking-step-ingredients";
 import {
   carCover,
   carGallery,
@@ -30,9 +30,9 @@ import {
   editOdometer,
   maintenanceHistoryLabel,
   odometerMarkup,
-} from "./cars.mjs?v=109-chatgpt-ingredients";
-import { noteCardColor, recipeCardColor } from "./colors.mjs?v=109-chatgpt-ingredients";
-import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=109-chatgpt-ingredients";
+} from "./cars.mjs?v=110-cooking-step-ingredients";
+import { noteCardColor, recipeCardColor } from "./colors.mjs?v=110-cooking-step-ingredients";
+import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=110-cooking-step-ingredients";
 import {
   bindNoteHubActions,
   hubArray,
@@ -40,17 +40,17 @@ import {
   hubViewState,
   openNoteCreator,
   renderNoteHub,
-} from "./note-hubs.mjs?v=109-chatgpt-ingredients";
-import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=109-chatgpt-ingredients";
-import { showPhoto } from "./photo-viewer.mjs?v=109-chatgpt-ingredients";
-import { shareRecipeCard } from "./recipe-share.mjs?v=109-chatgpt-ingredients";
+} from "./note-hubs.mjs?v=110-cooking-step-ingredients";
+import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=110-cooking-step-ingredients";
+import { showPhoto } from "./photo-viewer.mjs?v=110-cooking-step-ingredients";
+import { shareRecipeCard } from "./recipe-share.mjs?v=110-cooking-step-ingredients";
 import {
   bindRichEditors,
   linkifyRichHTML,
   plainRichText,
   sanitizeRichHTML,
-} from "./rich-text.mjs?v=109-chatgpt-ingredients";
-import { renderSettings } from "./settings.mjs?v=109-chatgpt-ingredients";
+} from "./rich-text.mjs?v=110-cooking-step-ingredients";
+import { renderSettings } from "./settings.mjs?v=110-cooking-step-ingredients";
 import {
   bindTodoPullClear,
   cancelSchedule,
@@ -62,8 +62,8 @@ import {
   setTodoDone,
   shortTodoDate,
   updateTodoBadge,
-} from "./todos.mjs?v=109-chatgpt-ingredients";
-const APP_BUILD = "109-chatgpt-ingredients";
+} from "./todos.mjs?v=110-cooking-step-ingredients";
+const APP_BUILD = "110-cooking-step-ingredients";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 function settleCachedPhotos(root) {
@@ -654,7 +654,7 @@ async function initCloud() {
   if (cloudPromise) return cloudPromise;
   cloudPromise = (async () => {
     try {
-      const { connect } = await import("./cloud.js?v=109-chatgpt-ingredients");
+      const { connect } = await import("./cloud.js?v=110-cooking-step-ingredients");
       const config = DEFAULT_CONFIG;
       cloud = await connect(config, trusted, {
         auth(u) {
@@ -3317,8 +3317,8 @@ function loadMediaTools() {
   host.inert = true;
   host.setAttribute("aria-busy", "true");
   mediaToolsPromise = Promise.all([
-    import("./image-resizer.mjs?v=109-chatgpt-ingredients"),
-    import("./video-converter.mjs?v=109-chatgpt-ingredients"),
+    import("./image-resizer.mjs?v=110-cooking-step-ingredients"),
+    import("./video-converter.mjs?v=110-cooking-step-ingredients"),
   ])
     .then(([{ setupImageResizer }, { setupVideoConverter }]) => {
       setupImageResizer($("#image-tools"));

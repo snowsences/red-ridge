@@ -1,4 +1,4 @@
-import { escapeHTML } from "./core.mjs?v=109-chatgpt-ingredients";
+import { escapeHTML } from "./core.mjs?v=110-cooking-step-ingredients";
 
 const codecs = { hevc: "H.265", avc: "H.264", vp9: "VP9" };
 const bytesLabel = (bytes) =>
