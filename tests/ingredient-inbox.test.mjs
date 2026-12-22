@@ -4,10 +4,32 @@ import { planIngredient, ingredientCommandId, recipeId } from "../recipe-inbox.m
 
 const file = "12345678-1234-1234-1234-123456789abc.ingredient.json";
 const id = "ingredient-1";
-const ingredient = { id, type: "ingredient", title: "Cumin", aliases: [], body: "My note", photos: [], substitutes: "", createdAt: "2026-12-20", updatedAt: "2026-12-20" };
+const ingredient = {
+  id,
+  type: "ingredient",
+  title: "Cumin",
+  aliases: [],
+  body: "My note",
+  photos: [],
+  substitutes: "",
+  createdAt: "2026-12-20",
+  updatedAt: "2026-12-20",
+};
 const recipe = { id: "recipe-1", type: "recipe", title: "Chili", recipeIngredients: [] };
-const ctx = (ingredients = [ingredient], recipes = [recipe]) => ({ ingredients, recipes, get: (id) => ingredients.find((r) => r.id === id), stamp: "2026-12-20" });
-const input = { version: 1, title: "Cumin", aliases: ["Jeera"], description: "A spice", substitutes: "Ground coriander", recipes: [{ title: "Chili", amount: "1 tsp" }] };
+const ctx = (ingredients = [ingredient], recipes = [recipe]) => ({
+  ingredients,
+  recipes,
+  get: (id) => ingredients.find((r) => r.id === id),
+  stamp: "2026-12-20",
+});
+const input = {
+  version: 1,
+  title: "Cumin",
+  aliases: ["Jeera"],
+  description: "A spice",
+  substitutes: "Ground coriander",
+  recipes: [{ title: "Chili", amount: "1 tsp" }],
+};
 
 test("ingredient manifests do not look like recipe manifests", () => {
   assert.ok(ingredientCommandId(file));
@@ -35,7 +57,11 @@ test("uploads only missing photos and preserves attribution", () => {
   const first = planIngredient(data, file, ctx());
   assert.equal(first.ops.length, 0);
   assert.equal(first.photo.url, data.photo.url);
-  const photo = { id: "cover", publicId: "rr_test", url: "https://res.cloudinary.com/test/image/upload/cumin.jpg" };
+  const photo = {
+    id: "cover",
+    publicId: "rr_test",
+    url: "https://res.cloudinary.com/test/image/upload/cumin.jpg",
+  };
   const saved = planIngredient(data, file, ctx(), photo).ops[0].value;
   assert.equal(saved.photos[0].credit, "Test credit");
   assert.equal(saved.inboxPhotoImported, true);

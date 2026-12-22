@@ -1,7 +1,15 @@
 // Cooking Mode: one recipe step per screen, sized to read from a phone propped on the counter.
 // Tap the right side (or swipe left) for the next step, the left side for the previous one.
 // The screen is kept awake while it is open, and times in a step can start a timer.
-import { $, ask, get, ingredientName, recipeScales, renderDetail, toast } from "./app.js?v=110-cooking-step-ingredients";
+import {
+  $,
+  ask,
+  get,
+  ingredientName,
+  recipeScales,
+  renderDetail,
+  toast,
+} from "./app.js?v=110-cooking-step-ingredients";
 import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=110-cooking-step-ingredients";
 import {
   findDurations,
@@ -116,9 +124,14 @@ export async function openCookingMode(recipe) {
     aliases: get(item.ingredientId)?.aliases || [],
   }));
   const stepItems = steps.map((step) => ingredientsForStep(step.text, items, recipe.cookingIngredients));
-  const repeatedItems = new Set(items.filter((item) =>
-    stepItems.filter((rows) => rows.some((row) => !row.explicit && row.id === item.id)).length > 1,
-  ).map((item) => item.id));
+  const repeatedItems = new Set(
+    items
+      .filter(
+        (item) =>
+          stepItems.filter((rows) => rows.some((row) => !row.explicit && row.id === item.id)).length > 1,
+      )
+      .map((item) => item.id),
+  );
   const legacyIngredients = String(recipe.ingredients || "").trim();
   const hasReady = items.length > 0 || !!legacyIngredients;
   const notes = String(recipe.body || "").trim();
@@ -290,7 +303,8 @@ export async function openCookingMode(recipe) {
   const amount = (item) => scaleIngredientAmount(item.amount, factor());
   const stepAmount = (item) => {
     if (item.explicit) return /\b(?:batch|portion|half)\b/i.test(item.amount) ? item.amount : amount(item);
-    if (item.stepAmounts.length) return item.stepAmounts.map((value) => scaleIngredientAmount(value, factor())).join(" + ");
+    if (item.stepAmounts.length)
+      return item.stepAmounts.map((value) => scaleIngredientAmount(value, factor())).join(" + ");
     return amount(item) + (repeatedItems.has(item.id) && item.amount ? " (recipe total)" : "");
   };
   const base = Number(recipe.servings) || 0;

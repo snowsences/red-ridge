@@ -38,9 +38,18 @@ import {
   uploadCloudinary,
   writeViewHistory,
 } from "./app.js?v=110-cooking-step-ingredients";
-import { escapeHTML as e, linkify, localDate, stablePackingId } from "./core.mjs?v=110-cooking-step-ingredients";
+import {
+  escapeHTML as e,
+  linkify,
+  localDate,
+  stablePackingId,
+} from "./core.mjs?v=110-cooking-step-ingredients";
 import { showNestedHubPhoto } from "./photo-viewer.mjs?v=110-cooking-step-ingredients";
-import { bindRichEditors, linkifyRichHTML, sanitizeRichHTML } from "./rich-text.mjs?v=110-cooking-step-ingredients";
+import {
+  bindRichEditors,
+  linkifyRichHTML,
+  sanitizeRichHTML,
+} from "./rich-text.mjs?v=110-cooking-step-ingredients";
 import { TODO_MOTION } from "./todos.mjs?v=110-cooking-step-ingredients";
 const hubViewState = new Map();
 const hubArray = (note, key) => (Array.isArray(note?.[key]) ? note[key] : []);

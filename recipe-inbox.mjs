@@ -91,8 +91,12 @@ export function planCoverPhoto(record, photo, manifest, stamp) {
 
 export function parseCookingIngredients(input) {
   if (input.stepIngredients == null) return undefined;
-  if (!Array.isArray(input.method) || !Array.isArray(input.stepIngredients) ||
-      input.method.length !== input.stepIngredients.length || input.method.length > 200)
+  if (
+    !Array.isArray(input.method) ||
+    !Array.isArray(input.stepIngredients) ||
+    input.method.length !== input.stepIngredients.length ||
+    input.method.length > 200
+  )
     throw Error("Expected stepIngredients aligned with method");
   return input.method.map((text, i) => {
     const items = input.stepIngredients[i];
@@ -101,15 +105,18 @@ export function parseCookingIngredients(input) {
       text: field(text, "step text", 20000, true),
       items: items.map((item) => {
         if (!item || typeof item !== "object") throw Error("Invalid step ingredient");
-        return { name: field(item.name, "step ingredient name", 200, true),
-          amount: field(item.amount, "step ingredient amount", 100) };
+        return {
+          name: field(item.name, "step ingredient name", 200, true),
+          amount: field(item.amount, "step ingredient amount", 100),
+        };
       }),
     };
   });
 }
 export function stepsRecipeId(filename) {
   return typeof filename === "string" && filename.endsWith(".steps.json")
-    ? recipeId(filename.replace(/\.steps\.json$/, ".json")) : null;
+    ? recipeId(filename.replace(/\.steps\.json$/, ".json"))
+    : null;
 }
 // A metadata-only companion for an already imported recipe. Never replace
 // its method, ingredient list, notes, photos or other user edits.
@@ -217,7 +224,9 @@ export function planRecipe(input, filename, { ingredients, get, date, stamp, uui
 }
 // Ingredient manifests are separate from recipe and cover manifests, so old clients ignore them.
 export function ingredientCommandId(filename) {
-  const match = /^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.ingredient\.json$/.exec(filename);
+  const match = /^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.ingredient\.json$/.exec(
+    filename,
+  );
   return match ? match[1] : null;
 }
 export function planIngredient(input, filename, { ingredients, recipes, get, stamp }, photo = null) {
@@ -231,7 +240,8 @@ export function planIngredient(input, filename, { ingredients, recipes, get, sta
   const matches = input.id
     ? ingredients.filter((item) => item.id === input.id)
     : ingredients.filter((item) => names(item).includes(key(title)));
-  if (matches.length > 1 || (input.id && matches.length !== 1)) throw Error("Ingredient target missing or ambiguous");
+  if (matches.length > 1 || (input.id && matches.length !== 1))
+    throw Error("Ingredient target missing or ambiguous");
   const existing = matches[0];
   if (existing?.deleted) throw Error("Ingredient was deleted");
   const record = existing || {
@@ -256,7 +266,9 @@ export function planIngredient(input, filename, { ingredients, recipes, get, sta
   for (const alias of aliases) {
     const value = field(alias, "alias", 200, true);
     if (known.has(key(value))) continue;
-    if (ingredients.some((item) => item.id !== record.id && !item.deleted && names(item).includes(key(value))))
+    if (
+      ingredients.some((item) => item.id !== record.id && !item.deleted && names(item).includes(key(value)))
+    )
       throw Error("Alias already belongs to another ingredient: " + value);
     known.add(key(value));
     nextAliases.push(value);
@@ -279,7 +291,9 @@ export function planIngredient(input, filename, { ingredients, recipes, get, sta
   for (const [index, link] of links.entries()) {
     if (!link || typeof link !== "object") throw Error("Invalid recipe link");
     const name = link.id ? "" : field(link.title, "recipe title", 300, true);
-    const found = recipes.filter((r) => !r.deleted && (link.id ? r.id === link.id : key(r.title) === key(name)));
+    const found = recipes.filter(
+      (r) => !r.deleted && (link.id ? r.id === link.id : key(r.title) === key(name)),
+    );
     if (found.length !== 1) throw Error("Recipe missing or ambiguous: " + (name || link.id));
     const recipe = found[0];
     const current = recipeOps.get(recipe.id)?.value || recipe;
@@ -304,15 +318,40 @@ export function planIngredient(input, filename, { ingredients, recipes, get, sta
   const wantsPhoto = manifest && !record.photos?.length && !record.inboxPhotoImported;
   if (wantsPhoto && !photo) return { photo: manifest, ingredientId: record.id, ops: [] };
   if (wantsPhoto) {
-    if (!photo?.id || !photo.publicId || !/^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\//.test(photo.url))
+    if (
+      !photo?.id ||
+      !photo.publicId ||
+      !/^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\//.test(photo.url)
+    )
       throw Error("Invalid uploaded ingredient photo");
-    next.photos = [{ ...photo, sourceUrl: manifest.url, ...(manifest.credit ? { credit: manifest.credit } : {}), ...(manifest.source ? { sourcePage: manifest.source } : {}) }];
+    next.photos = [
+      {
+        ...photo,
+        sourceUrl: manifest.url,
+        ...(manifest.credit ? { credit: manifest.credit } : {}),
+        ...(manifest.source ? { sourcePage: manifest.source } : {}),
+      },
+    ];
     next.coverPhotoId = photo.id;
     next.inboxPhotoImported = true;
   }
-  return { ingredientId: record.id, ops: [{ id: record.id, base: existing || null, value: next }, ...recipeOps.values()] };
+  return {
+    ingredientId: record.id,
+    ops: [{ id: record.id, base: existing || null, value: next }, ...recipeOps.values()],
+  };
 }
-export function createRecipeInbox({ ready, ingredients, allIngredients = ingredients, recipes = () => [], get, persist, date, notify, uploadPhoto, account }) {
+export function createRecipeInbox({
+  ready,
+  ingredients,
+  allIngredients = ingredients,
+  recipes = () => [],
+  get,
+  persist,
+  date,
+  notify,
+  uploadPhoto,
+  account,
+}) {
   const storageKey = "red-ridge-recipe-inbox-read-token-v1";
   let token = "",
     status = "Checking account connection…",
@@ -454,7 +493,8 @@ export function createRecipeInbox({ ready, ingredients, allIngredients = ingredi
       // Optional step metadata for recipes that were already imported.
       for (const file of entries) {
         if (errors.length >= 5 || !(await stillOwn())) break;
-        const id = stepsRecipeId(file.name || ""), record = id && get(id);
+        const id = stepsRecipeId(file.name || ""),
+          record = id && get(id);
         if (file.type !== "file" || !record || record.deleted || record.cookingIngredients) continue;
         try {
           if (file.size > 160000) throw Error("Step metadata file is too large");
@@ -530,7 +570,11 @@ export function createRecipeInbox({ ready, ingredients, allIngredients = ingredi
         }
       }
       if (ingredientsAdded)
-        notify(ingredientsAdded === 1 ? "Ingredient update received from ChatGPT" : ingredientsAdded + " ingredient updates received from ChatGPT");
+        notify(
+          ingredientsAdded === 1
+            ? "Ingredient update received from ChatGPT"
+            : ingredientsAdded + " ingredient updates received from ChatGPT",
+        );
       if (photosAdded)
         notify(
           photosAdded === 1 ? "Recipe cover photo received" : photosAdded + " recipe cover photos received",
@@ -546,7 +590,11 @@ export function createRecipeInbox({ ready, ingredients, allIngredients = ingredi
           ", " +
           photosAdded +
           " cover photo" +
-          (photosAdded === 1 ? "" : "s") + ", " + ingredientsAdded + " ingredient update" + (ingredientsAdded === 1 ? "" : "s");
+          (photosAdded === 1 ? "" : "s") +
+          ", " +
+          ingredientsAdded +
+          " ingredient update" +
+          (ingredientsAdded === 1 ? "" : "s");
         update(
           errors.length
             ? summary + " · " + errors.join(" · ")
