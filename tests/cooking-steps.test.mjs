@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  amountMismatches,
+  amountSegments,
+  updateStepAmounts,
   splitPlainSteps,
   mentionsIngredient,
   stepIngredientNames,
@@ -136,4 +139,61 @@ test("fallback matches aliases and finds split quantities", () => {
     ingredientsForStep("Add 35 g additional sugar and 1 1/2 cups cream.", items).map((i) => i.stepAmounts),
     [["1 1/2 cups"], ["35 g"]],
   );
+});
+
+const pantry = [
+  { id: "a", ingredientId: "milk", name: "Whole milk", amount: "500 g" },
+  { id: "b", ingredientId: "sugar", name: "Sugar", amount: "1 1/4 to 1 1/3 cups" },
+  { id: "c", ingredientId: "yolk", name: "Egg yolks", amount: "12" },
+];
+const amountsIn = (text) =>
+  amountSegments(text, pantry)
+    .filter((part) => part.amount)
+    .map((part) => part.text);
+test("finds amounts beside ingredients, but not temperatures, times or pan sizes", () => {
+  assert.deepEqual(amountsIn("Warm 500 g milk, add 1 1/4 to 1 1/3 cups sugar and whisk 12 egg yolks."), [
+    "500 g",
+    "1 1/4 to 1 1/3 cups",
+    "12",
+  ]);
+  assert.deepEqual(amountsIn("Bake at 350°F for 20 minutes in a 9-inch pan. Use a 3 quart pot."), []);
+  assert.deepEqual(amountsIn("Add 1-1/2 cups sugar."), []);
+  assert.equal(
+    amountSegments("Warm 500 g milk.", pantry)
+      .map((part) => part.text)
+      .join(""),
+    "Warm 500 g milk.",
+  );
+});
+test("flags a step that disagrees with the ingredient list, but not divided ingredients", () => {
+  const edited = [{ ...pantry[0], amount: "750 g" }];
+  assert.deepEqual(amountMismatches(["Warm 500 g milk.", "Chill."], edited), [
+    [{ name: "Whole milk", step: "500 g", list: "750 g" }],
+    [],
+  ]);
+  assert.deepEqual(amountMismatches(["Warm 500 g milk."], pantry), [[]]);
+  assert.deepEqual(amountMismatches(["Warm 500 g milk.", "Add 250 g milk."], edited), [[], []]);
+});
+test("editing the ingredient list updates saved step amounts", () => {
+  const steps = [
+    {
+      text: "x",
+      items: [
+        { name: "Whole milk", amount: "500 g" },
+        { name: "Prepared base", amount: "1 batch" },
+      ],
+    },
+    { text: "y", items: [{ name: "Whole milk", amount: "100 g" }] },
+    { text: "z", items: [{ name: "Egg yolks", amount: "12" }] },
+  ];
+  const next = updateStepAmounts(steps, pantry, [
+    { ...pantry[0], amount: "750 g" },
+    { ...pantry[1], amount: "2 cups" },
+  ]);
+  assert.deepEqual(next[0].items, [
+    { name: "Whole milk", amount: "750 g" },
+    { name: "Prepared base", amount: "1 batch" },
+  ]);
+  assert.deepEqual(next[1].items, [{ name: "Whole milk", amount: "100 g", listAmount: "750 g" }]);
+  assert.deepEqual(next[2].items, []);
 });

@@ -368,6 +368,8 @@ export function createRecipeInbox({
     status = message;
     const el = document.querySelector("#recipeInboxStatus");
     if (el) el.textContent = message;
+    const syncButton = document.querySelector("#recipeInboxSync");
+    if (syncButton) syncButton.hidden = !enabled;
   }
   function clearLocal() {
     token = "";
@@ -412,7 +414,12 @@ export function createRecipeInbox({
     if (repo.private !== true || repo.full_name?.toLowerCase() !== INBOX_REPO)
       throw Error("Recipe inbox must be the designated private repository");
   }
-  async function sync() {
+  // What happened to each file this session: imported files with nothing to do, and failures, which
+  // are retried after a while, straight away if the file changes, or on "Sync now".
+  const attempts = new Map(),
+    RETRY_MS = 15 * 60 * 1000;
+  async function sync({ retry = false } = {}) {
+    if (retry === true) attempts.clear();
     if (paused || busy || !ready() || !navigator.onLine) return;
     busy = true;
     const runGeneration = generation;
@@ -424,29 +431,59 @@ export function createRecipeInbox({
       ingredientsAdded = 0,
       errors = [];
     const active = () => !paused && generation === runGeneration && ready();
+    let renewedAt = 0;
     const stillOwn = async () => {
       if (!active()) return false;
       if (legacy) return credential === token;
-      return lease && (await account.renew(device, credential)) && active();
+      if (!lease) return false;
+      // The claim lasts five minutes, so renewing it once a minute is plenty.
+      if (Date.now() - renewedAt < 60000) return true;
+      if (!(await account.renew(device, credential))) return false;
+      renewedAt = Date.now();
+      return active();
     };
-    const run = async () => {
-      if (!active()) return;
+    const waiting = (file) => {
+      const last = attempts.get(file.name);
+      return !!last && last.sha === file.sha && Date.now() < last.until;
+    };
+    // Only files that still have something to import. Everything else costs no request and no write.
+    const wanted = (file, kind) => {
+      const name = file.name || "";
+      if (file.type !== "file" || waiting(file)) return false;
+      if (kind === "recipe") return !!recipeId(name) && !get(recipeId(name));
+      if (kind === "steps") {
+        const record = stepsRecipeId(name) && get(stepsRecipeId(name));
+        return !!record && !record.deleted && !record.cookingIngredients;
+      }
+      if (kind === "photo") return !!photoRecipeId(name) && canAttachPhoto(get(photoRecipeId(name)));
+      const command = ingredientCommandId(name);
+      return !!command && !allIngredients().some((item) => item.inboxIngredientCommands?.includes(command));
+    };
+    const settle = (file) => attempts.set(file.name, { sha: file.sha, until: Infinity, message: "" });
+    const failed = (file, err) => {
+      const message = file.name + ": " + err.message;
+      attempts.set(file.name, { sha: file.sha, until: Date.now() + RETRY_MS, message });
+      errors.push(message);
+    };
+    // Claims the inbox for this device. Returns false when there is nothing more to do.
+    const claim = async () => {
       try {
         const result = await account.acquire(device, token);
         if (result.state === "busy") {
           enabled = true;
           clearLocal();
           update("Connected on all devices · another device is syncing");
-          return;
+          return false;
         }
         if (result.state === "disconnected") {
           enabled = false;
           clearLocal();
           update("Not connected · connect once for all devices");
-          return;
+          return false;
         }
         if (result.state !== "acquired") throw Error("Unexpected account connection state");
         lease = true;
+        renewedAt = Date.now();
         credential = result.token;
         enabled = true;
         clearLocal();
@@ -457,19 +494,35 @@ export function createRecipeInbox({
         enabled = !!credential;
         if (!credential) {
           update("Account connection unavailable · update Firestore rules");
-          return;
+          return false;
         }
       }
+      return true;
+    };
+    const run = async () => {
+      if (!active()) return;
+      try {
+        credential = (await account.peek()).token;
+      } catch (err) {
+        if (!permissionDenied(err)) throw err;
+      }
+      if (credential) {
+        enabled = true;
+        clearLocal();
+      } else if (!(await claim())) return;
       if (!active()) return;
       update("Checking private recipe inbox…");
       await verify(credential);
       const entries = await request("/contents/inbox", credential);
       if (!Array.isArray(entries)) throw Error("Inbox folder not found");
       if (entries.length >= 1000) throw Error("Inbox folder is full; archive processed files");
-      for (const file of entries) {
+      const work = entries.some((file) =>
+        ["recipe", "steps", "photo", "ingredient"].some((kind) => wanted(file, kind)),
+      );
+      if (work && !lease && !legacy && !(await claim())) return;
+      for (const file of work ? entries : []) {
+        if (!wanted(file, "recipe")) continue;
         if (!(await stillOwn())) break;
-        const id = recipeId(file.name || "");
-        if (file.type !== "file" || !id || get(id)) continue;
         try {
           if (file.size > 160000) throw Error("Recipe file is too large");
           const input = await request("/contents/inbox/" + encodeURIComponent(file.name), credential, true);
@@ -481,21 +534,24 @@ export function createRecipeInbox({
             stamp: new Date().toISOString(),
             uuid: () => crypto.randomUUID(),
           });
-          if (!ops.length) continue;
+          if (!ops.length) {
+            settle(file);
+            continue;
+          }
           await persist(ops, { waitForServer: true });
           added++;
         } catch (err) {
-          errors.push(file.name + ": " + err.message);
+          failed(file, err);
           if (errors.length >= 5) break;
         }
       }
 
       // Optional step metadata for recipes that were already imported.
       for (const file of entries) {
-        if (errors.length >= 5 || !(await stillOwn())) break;
-        const id = stepsRecipeId(file.name || ""),
-          record = id && get(id);
-        if (file.type !== "file" || !record || record.deleted || record.cookingIngredients) continue;
+        if (!work || errors.length >= 5) break;
+        if (!wanted(file, "steps")) continue;
+        if (!(await stillOwn())) break;
+        const id = stepsRecipeId(file.name);
         try {
           if (file.size > 160000) throw Error("Step metadata file is too large");
           const input = await request("/contents/inbox/" + encodeURIComponent(file.name), credential, true);
@@ -503,15 +559,16 @@ export function createRecipeInbox({
           const ops = planCookingIngredients(get(id), input, new Date().toISOString());
           if (ops.length) await persist(ops, { waitForServer: true });
         } catch (err) {
-          errors.push(file.name + ": " + err.message);
+          failed(file, err);
         }
       }
 
       // Process companions after recipes; older clients ignore these filenames.
       for (const file of entries) {
-        if (errors.length >= 5 || !(await stillOwn())) break;
-        const id = photoRecipeId(file.name || "");
-        if (file.type !== "file" || !id || !canAttachPhoto(get(id))) continue;
+        if (!work || errors.length >= 5) break;
+        if (!wanted(file, "photo")) continue;
+        if (!(await stillOwn())) break;
+        const id = photoRecipeId(file.name);
         try {
           if (file.size > 160000) throw Error("Photo manifest is too large");
           const manifest = parsePhotoManifest(
@@ -529,15 +586,15 @@ export function createRecipeInbox({
           await persist(ops, { waitForServer: true });
           photosAdded++;
         } catch (err) {
-          errors.push(file.name + ": " + err.message);
+          failed(file, err);
         }
       }
       // Ingredient commands run after recipe creation so a new recipe can be linked in the same sync.
       for (const file of entries) {
-        if (errors.length >= 5 || !(await stillOwn())) break;
-        const command = ingredientCommandId(file.name || "");
-        if (file.type !== "file" || !command) continue;
-        if (allIngredients().some((item) => item.inboxIngredientCommands?.includes(command))) continue;
+        if (!work || errors.length >= 5) break;
+        if (!wanted(file, "ingredient")) continue;
+        if (!(await stillOwn())) break;
+        const command = ingredientCommandId(file.name);
         try {
           if (file.size > 160000) throw Error("Ingredient file is too large");
           const input = await request("/contents/inbox/" + encodeURIComponent(file.name), credential, true);
@@ -562,11 +619,14 @@ export function createRecipeInbox({
               throw Error("Ingredient changed during photo upload; retry");
             plan = refreshed;
           }
-          if (!plan?.ops.length) continue;
+          if (!plan?.ops.length) {
+            settle(file);
+            continue;
+          }
           await persist(plan.ops, { waitForServer: true });
           ingredientsAdded++;
         } catch (err) {
-          errors.push(file.name + ": " + err.message);
+          failed(file, err);
         }
       }
       if (ingredientsAdded)
@@ -582,6 +642,7 @@ export function createRecipeInbox({
       if (added)
         notify(added === 1 ? "Recipe received from ChatGPT" : added + " recipes received from ChatGPT");
       if (active() && enabled) {
+        const problems = [...attempts.values()].map((item) => item.message).filter(Boolean);
         const summary =
           "Imported " +
           added +
@@ -596,8 +657,8 @@ export function createRecipeInbox({
           " ingredient update" +
           (ingredientsAdded === 1 ? "" : "s");
         update(
-          errors.length
-            ? summary + " · " + errors.join(" · ")
+          problems.length
+            ? summary + " · " + problems.join(" · ")
             : added || photosAdded || ingredientsAdded
               ? summary + " · Up to date" + (legacy ? " · this device only" : " · all devices")
               : "Up to date · " +
@@ -625,7 +686,7 @@ export function createRecipeInbox({
   function mount(host) {
     if (!host) return;
     host.innerHTML =
-      '<h2>ChatGPT inbox</h2><p>Automatically import recipes, ingredients, recipe links and photos from your private GitHub inbox while Red Ridge is open and signed in.</p><p class="small">Repository: snowsences/red-ridge-recipes. Use a fine-grained GitHub token with Contents: read-only for this repository only. Connect once for all your signed-in devices. The read-only token is stored in a private owner-only Firebase settings document, separate from journal data and backups.</p><label>Read-only token <input id="recipeInboxToken" type="password" autocomplete="off" placeholder="github_pat_…"></label><button class="primary" id="recipeInboxConnect">Connect</button><button class="secondary" id="recipeInboxSync">Sync now</button><button class="ghost" id="recipeInboxDisconnect">Disconnect all devices</button><p class="small" id="recipeInboxStatus" role="status"></p>';
+      '<h2>ChatGPT inbox</h2><p id="recipeInboxStatus" role="status"></p><button class="secondary" id="recipeInboxSync">Sync now</button><details id="recipeInboxSetup"><summary>Connection and setup</summary><p class="small">Imports recipes, ingredients, recipe links and photos from your private GitHub inbox while Red Ridge is open and signed in.</p><p class="small">Repository: snowsences/red-ridge-recipes. Use a fine-grained GitHub token with Contents: read-only for this repository only. Connect once for all your signed-in devices. The read-only token is stored in a private owner-only Firebase settings document, separate from journal data and backups.</p><label>Read-only token <input id="recipeInboxToken" type="password" autocomplete="off" placeholder="github_pat_…"></label><button class="primary" id="recipeInboxConnect">Connect</button><button class="ghost" id="recipeInboxDisconnect">Disconnect all devices</button></details>';
     const input = host.querySelector("#recipeInboxToken"),
       connect = host.querySelector("#recipeInboxConnect");
     update(status);
@@ -661,7 +722,7 @@ export function createRecipeInbox({
     };
     host.querySelector("#recipeInboxSync").onclick = () => {
       if (!ready()) update("Wait for Red Ridge to finish syncing");
-      else sync();
+      else sync({ retry: true });
     };
     host.querySelector("#recipeInboxDisconnect").onclick = async () => {
       if (busy) {
@@ -686,6 +747,6 @@ export function createRecipeInbox({
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) sync();
   });
-  window.addEventListener("online", sync);
+  window.addEventListener("online", () => sync());
   return { mount, sync, forget };
 }

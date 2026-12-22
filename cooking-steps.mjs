@@ -1,6 +1,8 @@
 // Pure helpers for Cooking Mode: splitting a method into steps, spotting the ingredients a
 // step mentions, and finding times that can become timers. No DOM, so they run in tests.
 
+import { readQuantity } from "./core.mjs?v=111-conflicts-inbox-settings";
+
 const ENUMERATOR = /^\s*(?:(?:step\s*)?\d{1,2}\s*[.):\-–]\s+|step\s+\d{1,2}\s*[:.\-–]?\s+|[-•*·]\s+)/i;
 
 export function stripEnumerator(text) {
@@ -138,7 +140,8 @@ const STEP_UNIT =
   "(?:tablespoons?|teaspoons?|tbsp\\.?|tsp\\.?|cups?|ounces?|oz\\.?|pounds?|lbs?\\.?|kilograms?|kg|grams?|g|milliliters?|ml|liters?|litres?|l|pinches?|cloves?|packets?|sticks?)";
 const PREP_WORD =
   "(?:additional|extra|remaining|more|chopped|finely|roughly|fresh|softened|melted|cold|warm|hot|divided|of)";
-function stepQuantities(text, variants) {
+// Finds "500 g milk", "1 1/4 to 1 1/3 cups sugar" or "12 egg yolks"; group 1 is the amount.
+function amountPattern(variants) {
   const phrases = new Set();
   for (const variant of variants) {
     const words = normalize(variant).trim().split(" ").filter(Boolean);
@@ -148,14 +151,16 @@ function stepQuantities(text, variants) {
       phrases.add(tail.map((word) => stem(word) + "(?:es|s)?").join("[\\s-]+"));
     }
   }
-  if (!phrases.size) return [];
+  if (!phrases.size) return null;
   const alternatives = [...phrases].sort((a, b) => b.length - a.length).join("|");
-  const pattern = new RegExp(
+  return new RegExp(
     "(?<![\\w/.-])(" +
       STEP_QUANTITY +
-      ")\\s*(?:(" +
+      "(?:\\s*(?:[-–—]|to\\b)\\s*" +
+      STEP_QUANTITY +
+      ")?(?:\\s*" +
       STEP_UNIT +
-      ")(?![a-z])\\s*)?" +
+      "(?![a-z]))?)\\s*" +
       "(?:" +
       PREP_WORD +
       "\\s+)*(?:" +
@@ -163,7 +168,96 @@ function stepQuantities(text, variants) {
       ")\\b",
     "gi",
   );
-  return [...text.matchAll(pattern)].map((match) => [match[1], match[2]].filter(Boolean).join(" "));
+}
+function stepQuantities(text, variants) {
+  const pattern = amountPattern(variants);
+  return pattern ? [...text.matchAll(pattern)].map((match) => match[1].replace(/\s+/g, " ").trim()) : [];
+}
+
+// Splits step text into [{ text, amount }] so amounts written next to an ingredient's name can be
+// scaled. Oven temperatures, times and pan sizes never match, because no ingredient follows them.
+export function amountSegments(text, items) {
+  const pattern = amountPattern(items.flatMap(ingredientVariants)),
+    out = [];
+  let last = 0;
+  for (const match of pattern ? text.matchAll(pattern) : []) {
+    const amount = match[1].trimEnd();
+    // "1-1/2 cups" means one and a half, not a range, so it is left as written.
+    if (/^\d+-\d+\s*\//.test(amount)) continue;
+    if (match.index > last) out.push({ text: text.slice(last, match.index), amount: false });
+    out.push({ text: amount, amount: true });
+    last = match.index + amount.length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last), amount: false });
+  return out;
+}
+export const hasMeasuredAmount = (text) =>
+  new RegExp("(?<![\\w/.-])" + STEP_QUANTITY + "\\s*" + STEP_UNIT + "(?![a-z])", "i").test(text);
+
+const UNIT_NAMES = [
+  [/^(tbsp|tablespoon)/, "tbsp"],
+  [/^(tsp|teaspoon)/, "tsp"],
+  [/^cup/, "cup"],
+  [/^(oz|ounce)/, "oz"],
+  [/^(lb|pound)/, "lb"],
+  [/^(kg|kilogram)/, "kg"],
+  [/^(ml|milliliter)/, "ml"],
+  [/^(l$|liter|litre)/, "l"],
+  [/^g(ram|$)/, "g"],
+];
+function parseAmount(value) {
+  const match = new RegExp("^\\s*(" + STEP_QUANTITY + ")\\s*([a-z]*)", "i").exec(String(value || ""));
+  if (!match) return null;
+  const word = match[2].toLowerCase();
+  return {
+    number: readQuantity(match[1]),
+    unit: UNIT_NAMES.find(([pattern]) => pattern.test(word))?.[1] || stem(word),
+  };
+}
+const sameNumber = (a, b) => Math.abs(a - b) < 1e-6;
+function sameAmount(a, b) {
+  if (String(a || "").trim() === String(b || "").trim()) return true;
+  const x = parseAmount(a),
+    y = parseAmount(b);
+  return !!x && !!y && x.unit === y.unit && sameNumber(x.number, y.number);
+}
+const isIngredient = (row, name) => ingredientVariants(row).some((v) => normalize(v) === normalize(name));
+
+// Where a step's text and the ingredient list disagree. Only checked for an ingredient that one
+// step uses once, in the same unit; divided ingredients are expected to differ from the total.
+export function amountMismatches(stepTexts, items) {
+  const uses = stepTexts.map((text) => new Set(stepIngredientItems(text, items).map((item) => item.id)));
+  return stepTexts.map((text, i) =>
+    items.flatMap((item) => {
+      if (!uses[i].has(item.id) || uses.filter((set) => set.has(item.id)).length !== 1) return [];
+      const amounts = stepQuantities(text, ingredientVariants(item)),
+        step = parseAmount(amounts[0]),
+        list = parseAmount(item.amount);
+      if (amounts.length !== 1 || !step || !list || step.unit !== list.unit) return [];
+      return sameNumber(step.number, list.number)
+        ? []
+        : [{ name: item.name, step: amounts[0], list: item.amount }];
+    }),
+  );
+}
+
+// Called when a recipe's ingredient list is edited. A step that used the whole old amount gets the
+// new one; a step that used part of it keeps its amount, marked with the new total to check.
+export function updateStepAmounts(steps, before, after) {
+  return steps.map((step) => ({
+    ...step,
+    items: (step.items || []).flatMap((item) => {
+      const rows = before.filter((row) => isIngredient(row, item.name)),
+        row = rows.find((r) => sameAmount(r.amount, item.amount)) || (rows.length === 1 ? rows[0] : null);
+      if (!row) return [item];
+      const now = after.find((r) => r.id === row.id);
+      if (!now) return [];
+      const name = now.ingredientId === row.ingredientId ? item.name : now.name;
+      if (now.amount === row.amount) return [{ ...item, name }];
+      if (sameAmount(row.amount, item.amount)) return [{ name, amount: now.amount }];
+      return [{ ...item, name, listAmount: now.amount }];
+    }),
+  }));
 }
 
 // Best-effort fallback for older recipes. Prefer explicit lists for new recipes.

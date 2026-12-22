@@ -1,28 +1,29 @@
 // App files carry one shared ?v= build tag, stamped by `npm run stamp -- <version>`.
 // tests/offline-cache.test.mjs checks that every file the app loads is listed here.
-const CACHE = "red-ridge-shell-110-cooking-step-ingredients";
+const CACHE = "red-ridge-shell-111-conflicts-inbox-settings";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=110-cooking-step-ingredients",
-  "./app.js?v=110-cooking-step-ingredients",
-  "./core.mjs?v=110-cooking-step-ingredients",
-  "./cloud.js?v=110-cooking-step-ingredients",
-  "./icons.mjs?v=110-cooking-step-ingredients",
-  "./colors.mjs?v=110-cooking-step-ingredients",
-  "./rich-text.mjs?v=110-cooking-step-ingredients",
-  "./recipe-share.mjs?v=110-cooking-step-ingredients",
-  "./cooking-mode.mjs?v=110-cooking-step-ingredients",
-  "./cooking-steps.mjs?v=110-cooking-step-ingredients",
-  "./photo-viewer.mjs?v=110-cooking-step-ingredients",
-  "./todos.mjs?v=110-cooking-step-ingredients",
-  "./note-hubs.mjs?v=110-cooking-step-ingredients",
-  "./cars.mjs?v=110-cooking-step-ingredients",
-  "./settings.mjs?v=110-cooking-step-ingredients",
-  "./recipe-inbox.mjs?v=110-cooking-step-ingredients",
-  "./note-clipper.mjs?v=110-cooking-step-ingredients",
-  "./image-resizer.mjs?v=110-cooking-step-ingredients",
-  "./video-converter.mjs?v=110-cooking-step-ingredients",
+  "./style.css?v=111-conflicts-inbox-settings",
+  "./app.js?v=111-conflicts-inbox-settings",
+  "./core.mjs?v=111-conflicts-inbox-settings",
+  "./cloud.js?v=111-conflicts-inbox-settings",
+  "./icons.mjs?v=111-conflicts-inbox-settings",
+  "./colors.mjs?v=111-conflicts-inbox-settings",
+  "./rich-text.mjs?v=111-conflicts-inbox-settings",
+  "./recipe-share.mjs?v=111-conflicts-inbox-settings",
+  "./cooking-mode.mjs?v=111-conflicts-inbox-settings",
+  "./cooking-steps.mjs?v=111-conflicts-inbox-settings",
+  "./photo-viewer.mjs?v=111-conflicts-inbox-settings",
+  "./todos.mjs?v=111-conflicts-inbox-settings",
+  "./note-hubs.mjs?v=111-conflicts-inbox-settings",
+  "./cars.mjs?v=111-conflicts-inbox-settings",
+  "./settings.mjs?v=111-conflicts-inbox-settings",
+  "./conflicts.mjs?v=111-conflicts-inbox-settings",
+  "./recipe-inbox.mjs?v=111-conflicts-inbox-settings",
+  "./note-clipper.mjs?v=111-conflicts-inbox-settings",
+  "./image-resizer.mjs?v=111-conflicts-inbox-settings",
+  "./video-converter.mjs?v=111-conflicts-inbox-settings",
   "./vendor/mediabunny.min.mjs",
   "./vendor/jszip.min.js",
   "./manifest.webmanifest",
@@ -42,7 +43,20 @@ const ASSETS = [
   "./vendor/firebase-firestore.js",
 ];
 self.addEventListener("install", (event) =>
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS))),
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      // "no-cache" asks the server whether each file is current. Without it the browser may reuse a
+      // copy up to ten minutes old, and an old start page saved beside new files cannot open offline.
+      await cache.addAll(ASSETS.map((path) => new Request(path, { cache: "no-cache" })));
+      const app = ASSETS.find((path) => path.startsWith("./app.js"));
+      for (const page of ["./", "./index.html"])
+        if (!(await (await cache.match(page)).text()).includes(app)) {
+          await caches.delete(CACHE);
+          throw Error("The start page is from another build. The browser will try again later.");
+        }
+    })(),
+  ),
 );
 self.addEventListener("activate", (event) =>
   event.waitUntil(

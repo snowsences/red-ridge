@@ -316,12 +316,17 @@ export function equalValue(a, b) {
     keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && equalValue(a[k], b[k]))
   );
 }
+// A save rejected because another device got there first. The saved copy travels with the
+// error so the person can compare both versions (see conflicts.mjs).
+function conflictError(message, remote) {
+  return Object.assign(Error(message), { conflict: true, remote: remote || null });
+}
 export function reconcileRecord(base, next, remote) {
   if (!base) {
     if (!remote || equalValue(next, remote)) return next;
-    throw Error("This entry already exists on another device. Review the saved entry.");
+    throw conflictError("This entry already exists on another device.", remote);
   }
-  if (!remote) throw Error("This entry was removed on another device. Your edit is retained for recovery.");
+  if (!remote) throw conflictError("This entry was removed on another device.", null);
   const result = { ...remote };
   for (const key of new Set([...Object.keys(base), ...Object.keys(next)])) {
     if (equalValue(base[key], next[key])) continue;
@@ -330,7 +335,40 @@ export function reconcileRecord(base, next, remote) {
       continue;
     }
     if (!equalValue(remote[key], base[key]) && !equalValue(remote[key], next[key]))
-      throw Error("Another device changed " + key + ". Your edit is retained for recovery.");
+      throw conflictError("Another device changed this entry too.", remote);
+    if (Object.hasOwn(next, key)) result[key] = next[key];
+    else delete result[key];
+  }
+  return result;
+}
+// Fields that both this device (base -> next) and another device (base -> remote) changed.
+export function conflictKeys(base, next, remote) {
+  if (!next || !remote) return [];
+  const from = base || {};
+  return [...new Set([...Object.keys(from), ...Object.keys(next)])].filter(
+    (key) =>
+      !["createdAt", "updatedAt"].includes(key) &&
+      !equalValue(from[key], next[key]) &&
+      !equalValue(remote[key], from[key]) &&
+      !equalValue(remote[key], next[key]),
+  );
+}
+// The saved copy plus this device's changes. For fields changed on both sides, `keep` decides:
+// "mine" uses this device's value, "theirs" the saved one. Other changes are kept either way.
+export function mergeVersions(base, next, remote, keep) {
+  if (!remote) return next;
+  const from = base || {},
+    conflicts = new Set(conflictKeys(base, next, remote)),
+    result = { ...remote };
+  // Text and its formatting flag travel together, so plain text is never read as formatted text.
+  const text = ["body", "method", "ingredients"];
+  if (!!next.richText !== !!remote.richText && text.some((key) => conflicts.has(key))) {
+    if (keep !== "mine") for (const key of [...text, "richText"]) conflicts.add(key);
+    else for (const key of text) if (Object.hasOwn(next, key)) result[key] = next[key];
+  }
+  for (const key of new Set([...Object.keys(from), ...Object.keys(next)])) {
+    if (["createdAt", "updatedAt"].includes(key) || equalValue(from[key], next[key])) continue;
+    if (conflicts.has(key) && keep !== "mine") continue;
     if (Object.hasOwn(next, key)) result[key] = next[key];
     else delete result[key];
   }
@@ -389,37 +427,38 @@ export function completeReminderRecords(reminder, stamp, date) {
     },
   ];
 }
+// Longest text each field may hold; firestore.rules enforces the same numbers.
+export const FIELD_LIMITS = {
+  title: 300,
+  body: 20000,
+  ingredients: 20000,
+  method: 20000,
+  substitutes: 10000,
+  category: 100,
+  year: 10,
+  make: 100,
+  model: 200,
+  owner: 200,
+  status: 20,
+  odometer: 30,
+  unit: 10,
+  vin: 100,
+  mileage: 30,
+  cost: 30,
+  provider: 200,
+  carId: 128,
+  scheduleId: 128,
+  coverPhotoId: 500,
+  date: 10,
+  ownedFrom: 10,
+  ownedTo: 10,
+  startDate: 10,
+  scheduledDate: 10,
+  cancelledOn: 10,
+  createdAt: 40,
+  updatedAt: 40,
+};
 export function validateRecordLimits(r) {
-  const strings = {
-    title: 300,
-    body: 20000,
-    ingredients: 20000,
-    method: 20000,
-    substitutes: 10000,
-    category: 100,
-    year: 10,
-    make: 100,
-    model: 200,
-    owner: 200,
-    status: 20,
-    odometer: 30,
-    unit: 10,
-    vin: 100,
-    mileage: 30,
-    cost: 30,
-    provider: 200,
-    carId: 128,
-    scheduleId: 128,
-    coverPhotoId: 500,
-    date: 10,
-    ownedFrom: 10,
-    ownedTo: 10,
-    startDate: 10,
-    scheduledDate: 10,
-    cancelledOn: 10,
-    createdAt: 40,
-    updatedAt: 40,
-  };
   if (
     typeof r.title !== "string" ||
     !r.title.trim() ||
@@ -428,9 +467,14 @@ export function validateRecordLimits(r) {
     Object.keys(r).length > 40
   )
     throw Error("Invalid entry: " + (r.title || r.id));
-  for (const [key, max] of Object.entries(strings))
-    if (key in r && (typeof r[key] !== "string" || r[key].length > max))
-      throw Error("Invalid " + key + " in " + r.title);
+  for (const [key, max] of Object.entries(FIELD_LIMITS)) {
+    if (!(key in r)) continue;
+    if (typeof r[key] !== "string") throw Error("Invalid " + key + " in " + r.title);
+    if (r[key].length > max)
+      throw Error(
+        `${key[0].toUpperCase() + key.slice(1)} is too long: ${r[key].length.toLocaleString("en-US")} characters, and the limit is ${max.toLocaleString("en-US")}.`,
+      );
+  }
   for (const [key, max] of Object.entries({ photos: 100, recipeIngredients: 200, aliases: 100, tagIds: 100 }))
     if (key in r && (!Array.isArray(r[key]) || r[key].length > max))
       throw Error("Too many or invalid " + key + " in " + r.title);
@@ -463,7 +507,7 @@ const fractionChars = {
   "⅚": 5 / 6,
 };
 const quantityPattern = String.raw`(?:\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?\s*[¼½¾⅓⅔⅛⅜⅝⅞⅕⅖⅗⅘⅙⅚]|[¼½¾⅓⅔⅛⅜⅝⅞⅕⅖⅗⅘⅙⅚]|\d+(?:\.\d+)?|\.\d+)`;
-function readQuantity(s) {
+export function readQuantity(s) {
   s = s.trim();
   const ch = s.at(-1);
   if (ch in fractionChars) return (Number(s.slice(0, -1).trim()) || 0) + fractionChars[ch];

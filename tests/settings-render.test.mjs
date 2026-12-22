@@ -46,6 +46,8 @@ test("settings mounts recipe inbox with zero recurring or deleted entries, and b
       exportCompleteBackup() {},
       importBackup() {},
       install() {},
+      openConflicts() {},
+      syncStatus() {},
       navigator: {},
       recipeInbox: {
         mount(host) {

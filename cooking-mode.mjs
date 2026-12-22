@@ -9,16 +9,19 @@ import {
   recipeScales,
   renderDetail,
   toast,
-} from "./app.js?v=110-cooking-step-ingredients";
-import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=110-cooking-step-ingredients";
+} from "./app.js?v=111-conflicts-inbox-settings";
+import { escapeHTML as e, linkify, scaleIngredientAmount } from "./core.mjs?v=111-conflicts-inbox-settings";
 import {
+  amountMismatches,
+  amountSegments,
+  hasMeasuredAmount,
   findDurations,
   formatClock,
   splitPlainSteps,
   ingredientsForStep,
   stripEnumerator,
-} from "./cooking-steps.mjs?v=110-cooking-step-ingredients";
-import { sanitizeRichHTML } from "./rich-text.mjs?v=110-cooking-step-ingredients";
+} from "./cooking-steps.mjs?v=111-conflicts-inbox-settings";
+import { sanitizeRichHTML } from "./rich-text.mjs?v=111-conflicts-inbox-settings";
 
 const SIZE_KEY = "red-ridge-cook-size",
   RESUME_KEY = "red-ridge-cooking",
@@ -132,6 +135,10 @@ export async function openCookingMode(recipe) {
       )
       .map((item) => item.id),
   );
+  const mismatches = amountMismatches(
+    steps.map((step) => step.text),
+    items,
+  );
   const legacyIngredients = String(recipe.ingredients || "").trim();
   const hasReady = items.length > 0 || !!legacyIngredients;
   const notes = String(recipe.body || "").trim();
@@ -143,6 +150,7 @@ export async function openCookingMode(recipe) {
       number: i + 1,
       ...step,
       items: stepItems[i],
+      mismatches: mismatches[i],
       timers: findDurations(step.text),
     })),
     { kind: "done" },
@@ -308,6 +316,55 @@ export async function openCookingMode(recipe) {
     return amount(item) + (repeatedItems.has(item.id) && item.amount ? " (recipe total)" : "");
   };
   const base = Number(recipe.servings) || 0;
+  // Step text with the amounts beside ingredient names scaled and highlighted.
+  const scaledStep = (screen) => {
+    const f = factor();
+    if (f === 1) return { html: screen.html, note: "" };
+    const template = document.createElement("template"),
+      known = [...items, ...screen.items];
+    template.innerHTML = screen.html;
+    let changed = false,
+      rest = "";
+    const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT),
+      texts = [];
+    while (walker.nextNode()) texts.push(walker.currentNode);
+    for (const node of texts) {
+      const parts = amountSegments(node.data, known).map((part) => {
+        const text = part.amount ? scaleIngredientAmount(part.text, f) : part.text;
+        if (text === part.text) {
+          rest += text;
+          return document.createTextNode(text);
+        }
+        changed = true;
+        const mark = document.createElement("mark");
+        mark.className = "cook-scaled";
+        mark.textContent = text;
+        return mark;
+      });
+      if (parts.length) node.replaceWith(...parts);
+    }
+    const original = base ? `${base} serving${base === 1 ? "" : "s"}` : "the original recipe",
+      left = hasMeasuredAmount(rest);
+    return {
+      html: template.innerHTML,
+      note: changed
+        ? `Scaled from ${original}. Highlighted amounts are adjusted${left ? "; the others are as written" : ""}.`
+        : left
+          ? `Amounts in this text are as written, for ${original}.`
+          : "",
+    };
+  };
+  const checkNotes = (screen) => {
+    const scaled = (value) => scaleIngredientAmount(value, factor());
+    return [
+      ...screen.mismatches.map(
+        (m) => `${m.name}: this step says ${scaled(m.step)}, your ingredient list says ${scaled(m.list)}.`,
+      ),
+      ...screen.items
+        .filter((item) => item.listAmount && !screen.mismatches.some((m) => m.name === item.name))
+        .map((item) => `${item.name}: your ingredient list total is now ${scaled(item.listAmount)}.`),
+    ];
+  };
   const scaleControl = () => {
     const f = factor();
     if (base)
@@ -324,8 +381,10 @@ export async function openCookingMode(recipe) {
     const running = new Set(
       timers.filter((t) => t.step === screen.number && t.end > Date.now()).map((t) => t.total),
     );
+    const shown = scaledStep(screen),
+      checks = checkNotes(screen);
     return `<p class="cook-kicker">Step ${screen.number} <span>of ${steps.length}</span></p>
-      <div class="cook-text">${screen.html}</div>
+      <div class="cook-text">${shown.html}</div>${shown.note ? `<p class="cook-note">${e(shown.note)}</p>` : ""}${checks.length ? `<div class="cook-check-note"><strong>Check the amount</strong>${checks.map((note) => `<span>${e(note)}</span>`).join("")}</div>` : ""}
       ${
         screen.timers.length || screen.items.length
           ? `<div class="cook-extras">${screen.timers

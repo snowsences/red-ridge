@@ -25,7 +25,8 @@ import {
   trusted,
   uploadCloudinary,
   user,
-} from "./app.js?v=110-cooking-step-ingredients";
+  syncStatus,
+} from "./app.js?v=111-conflicts-inbox-settings";
 import {
   equalValue,
   escapeHTML as e,
@@ -34,41 +35,24 @@ import {
   photoContainers,
   splitOperations,
   validateBackup,
-} from "./core.mjs?v=110-cooking-step-ingredients";
-import { cancelSchedule, nextScheduleDate } from "./todos.mjs?v=110-cooking-step-ingredients";
+} from "./core.mjs?v=111-conflicts-inbox-settings";
+import { openConflicts } from "./conflicts.mjs?v=111-conflicts-inbox-settings";
+import { cancelSchedule, nextScheduleDate } from "./todos.mjs?v=111-conflicts-inbox-settings";
 function todoSettingsCard() {
   const schedules = listType("todoSchedule").filter((schedule) => !schedule.cancelledOn);
-  return `<section class="setting-card" style="--band:#e05c68"><h2>To-Do settings</h2><h3>Reminders</h3>${schedules.length ? `<div class="setting-reminders">${schedules.map((schedule) => `<div class="setting-reminder"><div><strong>${e(schedule.title)}</strong><span>Every ${schedule.intervalMonths} month${schedule.intervalMonths === 1 ? "" : "s"} · Next ${e(dateLabel(nextScheduleDate(schedule)))}</span></div><button class="ghost" data-cancel-schedule="${e(schedule.id)}">Cancel</button></div>`).join("")}</div>` : '<p class="small">No recurring reminders.</p>'}</section>`;
+  return `<section class="setting-card" style="--band:#e05c68"><h2>Recurring To-Dos</h2>${schedules.length ? `<div class="setting-reminders">${schedules.map((schedule) => `<div class="setting-reminder"><div><strong>${e(schedule.title)}</strong><span>Every ${schedule.intervalMonths} month${schedule.intervalMonths === 1 ? "" : "s"} · Next ${e(dateLabel(nextScheduleDate(schedule)))}</span></div><button class="ghost" data-cancel-schedule="${e(schedule.id)}">Cancel</button></div>`).join("")}</div>` : '<p class="small">None yet. Choose “Set recurring” when you add a To-Do.</p>'}</section>`;
 }
 function renderSettings() {
+  // Everyday things first: sync, backup, deleted entries, reminders. Setup is folded away below.
   $("#settings").innerHTML =
-    `<div class="setting-grid"><div><section class="setting-card" style="--band:#4c889c"><h2>Account & sync</h2><p>${e(user?.email || "Sign in with your Google account.")}</p><p class="small">${e(lastSyncError || "Red Ridge connects to your red-ridge-d47fa Firebase project.")}</p><button class="primary" id="retryFailed" ${failedOps.length ? "" : "hidden"}>Retry rejected changes</button><button class="secondary" id="exportRejected" ${failedOps.length ? "" : "hidden"}>Export rejected changes</button><button class="ghost" id="signOut">Sign out & clear this device</button></section><section class="setting-card" style="--band:#b85f4b"><h2>Cloudinary photos</h2><p>Protected signed uploads are enabled.</p><p class="small">Red Ridge verifies your Firebase account before authorizing each upload. Photos still use standard Cloudinary delivery URLs that can be opened by anyone who obtains the link.</p></section><section class="setting-card" style="--band:#b95443" id="recipeInboxSettings"></section></div><div>${todoSettingsCard()}${deletedCard()}<section class="setting-card" style="--band:#d2a64c"><h2>Backup & restore</h2><p>Quick JSON backups include photo references; complete ZIP backups also include the original image files.</p><p class="small">Entry text is readable in the backup. Keep it somewhere private. Import adds missing entries; existing IDs are kept.</p><button class="primary" id="export">Quick JSON backup</button><button class="secondary" id="exportComplete">Complete ZIP backup</button><button class="secondary" id="import">Import backup</button><input id="importFile" type="file" accept="application/json,.json,.zip,application/zip" hidden><p id="backupStatus" class="small"></p></section><section class="setting-card" style="--band:#4f8791"><h2>Offline & installation</h2><p>${trusted ? "Offline saving is enabled on this trusted device." : "Offline saving is off on this device."}</p><p class="small">${trusted ? "Open Red Ridge online once to cache the app and journal. Text changes queue while offline and sync when you reconnect. New photo uploads require a connection." : "Enable it to keep your journal and queued changes through restarts. Use only on your own device."}</p><button class="secondary" id="offlineToggle">${trusted ? "Turn off offline saving" : "Enable offline saving"}</button><button class="ghost" id="install">Install Red Ridge</button><p class="small">Notifications are not enabled. Maintenance reminders live in Cars.</p><p class="small" id="swState"></p><p class="small">Red Ridge build ${APP_BUILD}</p></section></div></div>`;
-  $("#retryFailed")?.addEventListener("click", async () => {
-    if (!navigator.onLine) {
-      toast("Reconnect before retrying.");
-      return;
-    }
-    const ops = failedOps.slice();
-    try {
-      await persist(ops, { waitForServer: true });
-      toast("Rejected changes synced.");
-    } catch (err) {
-      toast(err.message);
-    }
-    renderSettings();
-  });
-  $("#exportRejected").onclick = () =>
-    downloadBlob(
-      new Blob([JSON.stringify({ app: "red-ridge-recovery", operations: failedOps }, null, 2)], {
-        type: "application/json",
-      }),
-      "red-ridge-rejected-" + localDate() + ".json",
-    );
+    `<div class="setting-grid"><div><section class="setting-card" style="--band:#4c889c"><h2>Sync</h2><p id="syncSummary" class="sync-summary"></p><p class="small">${e(user?.email || "Not signed in")}</p><button class="primary" id="settingsReview" hidden>Review unsaved changes</button></section><section class="setting-card" style="--band:#d2a64c"><h2>Backup</h2><p class="small">The quick backup links to your photos. The complete backup includes the photo files. Both contain readable text, so store them somewhere private.</p><div class="setting-actions"><button class="primary" id="export">Quick backup</button><button class="secondary" id="exportComplete">Complete backup</button></div><details><summary>Restore from a backup</summary><p class="small">Adds entries you don’t have. Existing entries are not changed.</p><button class="secondary" id="import">Choose backup file</button></details><input id="importFile" type="file" accept="application/json,.json,.zip,application/zip" hidden><p id="backupStatus" class="small"></p></section>${deletedCard()}</div><div>${todoSettingsCard()}<section class="setting-card" style="--band:#b95443" id="recipeInboxSettings"></section><section class="setting-card" style="--band:#4f8791"><h2>This device</h2><div class="setting-row"><div><strong>Offline saving</strong><span>${trusted ? "On. Text changes made offline sync when you reconnect; new photos need a connection." : "Off. Turn on to use your journal offline, on a private device only."}</span></div><button class="secondary" id="offlineToggle">${trusted ? "Turn off" : "Turn on"}</button></div><div class="setting-row"><div><strong>Home screen app</strong><span>Install Red Ridge on this device.</span></div><button class="secondary" id="install">Install</button></div><div class="setting-row"><div><strong>Sign out</strong><span>Also clears this device’s copy.</span></div><button class="ghost" id="signOut">Sign out</button></div><details><summary>About Red Ridge</summary><p class="small">Build ${APP_BUILD}</p><p class="small" id="swState"></p><p class="small">Photo uploads are checked against your account. Photos themselves can be opened by anyone who has the link.</p></details></section></div></div>`;
+  $("#settingsReview").onclick = () => openConflicts();
   $$("[data-cancel-schedule]").forEach(
     (button) => (button.onclick = () => cancelSchedule(get(button.dataset.cancelSchedule))),
   );
   $("#signOut").onclick = async () => {
-    if (pending || failedOps.length || lastSyncError.includes("queued")) {
+    if (failedOps.length) return openConflicts();
+    if (pending || lastSyncError.includes("queued")) {
       toast("Reconnect and wait for your changes to sync before signing out.");
       return;
     }
@@ -98,7 +82,8 @@ function renderSettings() {
   $("#import").onclick = () => $("#importFile").click();
   $("#importFile").onchange = importBackup;
   $("#offlineToggle").onclick = async () => {
-    if (pending || failedOps.length) {
+    if (failedOps.length) return openConflicts();
+    if (pending) {
       toast("Wait for changes to sync first.");
       return;
     }
@@ -125,13 +110,14 @@ function renderSettings() {
   };
   $("#install").onclick = install;
   $("#swState").textContent =
-    "Service worker: " +
+    "Offline copy: " +
     ("serviceWorker" in navigator
       ? navigator.serviceWorker.controller
         ? "active"
         : "ready after the first reload"
       : "not supported by this browser");
   recipeInbox.mount($("#recipeInboxSettings"));
+  syncStatus();
 }
 function downloadBlob(blob, name) {
   const url = URL.createObjectURL(blob),
@@ -278,6 +264,15 @@ async function restoreArchivePhotos(fresh, archive) {
         container.photos[i] = { ...restored.get(key), id: photo.id };
       }
 }
+const DELETED_LABELS = {
+  recipe: "Recipe",
+  ingredient: "Ingredient",
+  note: "Note",
+  car: "Car",
+  maintenance: "Maintenance",
+  reminder: "Car reminder",
+  todo: "To-Do",
+};
 function deletedCard() {
   const cutoff = Date.now() - 30 * 86400000,
     items = records.filter(
@@ -290,21 +285,16 @@ function deletedCard() {
         r.type !== "ingredientTag" &&
         r.type !== "todoSchedule",
     );
+  const row = (r) =>
+    `<div class="setting-reminder"><div><strong>${e(r.title)}</strong><span>${e(DELETED_LABELS[r.type] || r.type)} · ${e(new Date(r.deletedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }))}</span></div><button class="ghost" data-restore-entry="${e(r.id)}">Restore</button></div>`;
+  items.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   return (
-    '<section class="setting-card" style="--band:#4f8791"><h2>Recently deleted</h2><p class="small">Recover entries deleted in the last 30 days. Related records must still exist.</p>' +
+    '<section class="setting-card" style="--band:#7e8f99"><h2>Recently deleted</h2><p class="small">Entries stay here for 30 days.</p>' +
     (items.length
-      ? items
-          .map(
-            (r) =>
-              '<div class="setting-reminder"><div><strong>' +
-              e(r.title) +
-              "</strong><span>" +
-              e(r.type) +
-              '</span></div><button class="ghost" data-restore-entry="' +
-              e(r.id) +
-              '">Restore</button></div>',
-          )
-          .join("")
+      ? items.slice(0, 3).map(row).join("") +
+        (items.length > 3
+          ? `<details><summary>${items.length - 3} more</summary>${items.slice(3).map(row).join("")}</details>`
+          : "")
       : '<p class="small">Nothing to restore.</p>') +
     "</section>"
   );

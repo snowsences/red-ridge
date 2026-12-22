@@ -1,4 +1,4 @@
-import { escapeHTML } from "./core.mjs?v=110-cooking-step-ingredients";
+import { escapeHTML } from "./core.mjs?v=111-conflicts-inbox-settings";
 
 const extensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const inputTypes = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };

@@ -8,7 +8,7 @@ import {
   onAuthStateChanged,
   signOut,
 } from "./vendor/firebase-auth.js";
-import { OWNER, reconcileRecord, equalValue } from "./core.mjs?v=110-cooking-step-ingredients";
+import { OWNER, reconcileRecord, equalValue } from "./core.mjs?v=111-conflicts-inbox-settings";
 // Firestore is the largest bundle; signed-out visitors never need it. A saved session starts the download
 // alongside Auth so returning users are not slowed down by loading the two one after the other.
 let firestoreModule = null;
@@ -62,6 +62,11 @@ export async function connect(config, trusted, callbacks) {
   };
   const leaseMs = 5 * 60 * 1000;
   const recipeInboxAccount = {
+    // Reads the connection without writing, so checking an inbox with nothing new costs no writes.
+    async peek() {
+      const snap = await fs.getDoc(inboxRef());
+      return { token: snap.exists() ? snap.data().token : "" };
+    },
     acquire(device, legacyToken = "") {
       const ref = inboxRef();
       return fs.runTransaction(db, async (tx) => {
@@ -157,7 +162,12 @@ export async function connect(config, trusted, callbacks) {
               throw Error("Entry changed on another device; deletion not applied.");
             if (remote) tx.delete(refs[i]);
           } else {
-            const next = reconcileRecord(op.base, op.value, remote);
+            let next;
+            try {
+              next = reconcileRecord(op.base, op.value, remote);
+            } catch (err) {
+              throw Object.assign(err, { recordId: op.id });
+            }
             if (!equalValue(next, remote)) tx.set(refs[i], next);
           }
         }

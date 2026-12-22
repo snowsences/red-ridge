@@ -18,6 +18,7 @@
 | `todos.mjs` | To-Do list, swipes, snooze, recurring reminders |
 | `note-hubs.mjs` | Home Owner's Manual, Packing List and Photography Reference notes |
 | `cars.mjs` | Car detail extras: odometer history, ownership, gallery |
+| `conflicts.mjs` | Review screen for changes rejected because another device saved first |
 | `settings.mjs` | Settings screen, backups, restore |
 | `cooking-mode.mjs` / `cooking-steps.mjs` | Cooking Mode screen / its pure step, ingredient and timer helpers |
 | `recipe-share.mjs` | The shareable recipe image |

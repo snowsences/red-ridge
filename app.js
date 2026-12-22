@@ -1,6 +1,7 @@
-import { createNoteClipper } from "./note-clipper.mjs?v=110-cooking-step-ingredients";
+import { createNoteClipper } from "./note-clipper.mjs?v=111-conflicts-inbox-settings";
 import {
   DEFAULT_CONFIG,
+  FIELD_LIMITS,
   PALETTES,
   escapeHTML as e,
   linkify,
@@ -20,8 +21,8 @@ import {
   odometerHistory,
   snoozedTodoDate,
   shiftDate,
-} from "./core.mjs?v=110-cooking-step-ingredients";
-import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=110-cooking-step-ingredients";
+} from "./core.mjs?v=111-conflicts-inbox-settings";
+import { createRecipeInbox, validatePhotoUrl } from "./recipe-inbox.mjs?v=111-conflicts-inbox-settings";
 import {
   carCover,
   carGallery,
@@ -30,9 +31,9 @@ import {
   editOdometer,
   maintenanceHistoryLabel,
   odometerMarkup,
-} from "./cars.mjs?v=110-cooking-step-ingredients";
-import { noteCardColor, recipeCardColor } from "./colors.mjs?v=110-cooking-step-ingredients";
-import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=110-cooking-step-ingredients";
+} from "./cars.mjs?v=111-conflicts-inbox-settings";
+import { noteCardColor, recipeCardColor } from "./colors.mjs?v=111-conflicts-inbox-settings";
+import { NAV_ICONS, icon, navIcon, pinIcon } from "./icons.mjs?v=111-conflicts-inbox-settings";
 import {
   bindNoteHubActions,
   hubArray,
@@ -40,17 +41,19 @@ import {
   hubViewState,
   openNoteCreator,
   renderNoteHub,
-} from "./note-hubs.mjs?v=110-cooking-step-ingredients";
-import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=110-cooking-step-ingredients";
-import { showPhoto } from "./photo-viewer.mjs?v=110-cooking-step-ingredients";
-import { shareRecipeCard } from "./recipe-share.mjs?v=110-cooking-step-ingredients";
+} from "./note-hubs.mjs?v=111-conflicts-inbox-settings";
+import { openConflicts } from "./conflicts.mjs?v=111-conflicts-inbox-settings";
+import { updateStepAmounts } from "./cooking-steps.mjs?v=111-conflicts-inbox-settings";
+import { openCookingMode, recipeSteps } from "./cooking-mode.mjs?v=111-conflicts-inbox-settings";
+import { showPhoto } from "./photo-viewer.mjs?v=111-conflicts-inbox-settings";
+import { shareRecipeCard } from "./recipe-share.mjs?v=111-conflicts-inbox-settings";
 import {
   bindRichEditors,
   linkifyRichHTML,
   plainRichText,
   sanitizeRichHTML,
-} from "./rich-text.mjs?v=110-cooking-step-ingredients";
-import { renderSettings } from "./settings.mjs?v=110-cooking-step-ingredients";
+} from "./rich-text.mjs?v=111-conflicts-inbox-settings";
+import { renderSettings } from "./settings.mjs?v=111-conflicts-inbox-settings";
 import {
   bindTodoPullClear,
   cancelSchedule,
@@ -62,8 +65,8 @@ import {
   setTodoDone,
   shortTodoDate,
   updateTodoBadge,
-} from "./todos.mjs?v=110-cooking-step-ingredients";
-const APP_BUILD = "110-cooking-step-ingredients";
+} from "./todos.mjs?v=111-conflicts-inbox-settings";
+const APP_BUILD = "111-conflicts-inbox-settings";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 function settleCachedPhotos(root) {
@@ -468,7 +471,9 @@ function toast(message, action, label = "Undo") {
 function syncStatus() {
   updateTodoBadge();
   let s =
-    (failedOps.length ? "Some changes were rejected · retry or export in Settings" : "") ||
+    (failedOps.length
+      ? `${failedOps.length} change${failedOps.length === 1 ? "" : "s"} not saved · needs your review`
+      : "") ||
     lastSyncError ||
     (pending
       ? "Saving changes…"
@@ -477,7 +482,7 @@ function syncStatus() {
           ? "Offline · changes will sync when connected"
           : "Offline · this session only"
         : loaded
-          ? "Connected to Firebase"
+          ? "All changes saved"
           : "Loading your journal…");
   $("#syncStatus").textContent = recoveryStorageError
     ? "Local recovery storage full · keep Red Ridge open"
@@ -486,12 +491,15 @@ function syncStatus() {
     failedOps.length ||
     recoveryStorageError ||
     (!!lastSyncError && !/queued|saved copy|connecting/i.test(lastSyncError));
-  $("#syncStatus").hidden = tab !== "settings" && !attention;
-  $("#syncFooter").hidden = tab !== "settings" && !attention;
+  $("#syncFooter").hidden = !attention;
   $("#syncFooter").classList.toggle("needs-attention", !!attention);
-  for (const id of ["retryFailed", "exportRejected"]) {
-    const button = $("#" + id);
-    if (button) button.hidden = !failedOps.length;
+  $("#reviewChanges").hidden = !failedOps.length;
+  const card = $("#syncSummary");
+  if (card) {
+    card.textContent = $("#syncStatus").textContent;
+    card.className =
+      "sync-summary " + (attention ? "attention" : pending || lastSyncError || !loaded ? "waiting" : "ok");
+    $("#settingsReview").hidden = !failedOps.length;
   }
 }
 function authGate(message) {
@@ -654,7 +662,7 @@ async function initCloud() {
   if (cloudPromise) return cloudPromise;
   cloudPromise = (async () => {
     try {
-      const { connect } = await import("./cloud.js?v=110-cooking-step-ingredients");
+      const { connect } = await import("./cloud.js?v=111-conflicts-inbox-settings");
       const config = DEFAULT_CONFIG;
       cloud = await connect(config, trusted, {
         auth(u) {
@@ -792,7 +800,7 @@ function resumeRecoveredWrites() {
           await cloud.write(group);
           clearFailedOps(group);
         } catch (err) {
-          replaceFailedOps(group);
+          replaceFailedOps(withRemote(group, err));
           lastSyncError = err.message || "Recovered changes could not sync";
         } finally {
           queuedGroups = queuedGroups.filter((g) => g !== group);
@@ -820,6 +828,17 @@ function replaceFailedOps(ops) {
   failedOps = failedOps.filter((op) => !keys.has(opKey(op))).concat(current);
   storeRecovery();
 }
+// Gives up on rejected changes; the saved copy is already what the app shows.
+function discardFailedOps(ops) {
+  const keys = new Set(ops.map(opKey));
+  failedOps = failedOps.filter((op) => !keys.has(opKey(op)));
+  if (!failedOps.length) lastSyncError = "";
+  storeRecovery();
+  scheduleRender({ list: true, detail: true, status: true });
+}
+// Keeps the other device's copy with a rejected change, so both can be compared later.
+const withRemote = (ops, err) =>
+  err?.conflict ? ops.map((op) => (op.id === err.recordId ? { ...op, remote: err.remote } : op)) : ops;
 function clearFailedOps(ops) {
   const keys = new Set(ops.filter(latest).map(opKey));
   failedOps = failedOps.filter((op) => !keys.has(opKey(op)));
@@ -869,13 +888,13 @@ async function persist(ops, { waitForServer = false } = {}) {
         remaining = remainingGroups.flat();
       queuedGroups = queuedGroups.filter((group) => !remainingGroups.includes(group));
       for (const op of remaining) if (latest(op)) pendingOps.delete(opKey(op));
-      replaceFailedOps(remaining);
+      replaceFailedOps(withRemote(remaining, err));
       records = serverRecords.slice();
       photos = new Map(serverPhotos);
       markRecordsChanged();
       applyOps([...pendingOps.values()]);
       lastSyncError = "Changes could not sync. " + (err.message || err.code || "Unknown error");
-      toast(lastSyncError);
+      toast(lastSyncError, openConflicts, "Review");
       throw err;
     } finally {
       pending--;
@@ -2214,7 +2233,7 @@ async function mergeIngredient(source) {
   d.showModal();
 }
 function field(name, label, value = "", type = "text", required = false) {
-  return `<label>${label}<input name="${name}" type="${type}" value="${e(value)}" ${required ? "required" : ""} ${type === "number" ? 'min="0" step="any"' : ""} ${name === "title" ? 'maxlength="500"' : type === "text" ? 'maxlength="1000"' : ""}></label>`;
+  return `<label>${label}<input name="${name}" type="${type}" value="${e(value)}" ${required ? "required" : ""} ${type === "number" ? 'min="0" step="any"' : ""} ${type === "text" ? `maxlength="${FIELD_LIMITS[name] || 1000}"` : ""}></label>`;
 }
 function noteCategoryField(value = "General") {
   const categories = noteCategories();
@@ -3006,6 +3025,19 @@ function openEditor(record = null, kind = null, carId = null, prefill = null) {
           (!Number.isFinite(Number(servings)) || Number(servings) <= 0 || Number(servings) > 1000)
         )
           throw Error("Enter a valid serving count.");
+        const previous = saved?.baseRecord || record;
+        if (Array.isArray(previous?.cookingIngredients)) {
+          const named = (rows) =>
+            (rows || []).map((row) => {
+              const item = get(row.ingredientId) || drafts.get(row.ingredientId);
+              return { ...row, name: item?.title || "", aliases: item?.aliases || [] };
+            });
+          next.cookingIngredients = updateStepAmounts(
+            previous.cookingIngredients,
+            named(previous.recipeIngredients),
+            named(next.recipeIngredients),
+          );
+        }
         if (servings) next.servings = Number(servings);
         else delete next.servings;
       }
@@ -3160,7 +3192,17 @@ function openEditor(record = null, kind = null, carId = null, prefill = null) {
             : "Saved to offline queue",
       );
     } catch (caught) {
-      error.textContent = caught.message;
+      if (
+        caught.conflict &&
+        failedOps.some((op) => op.id === draftRecordId || op.id === "schedule_" + draftRecordId)
+      ) {
+        // The edit is held with the rejected changes, so compare the two versions instead.
+        clearDraft(draftKey);
+        dirty = false;
+        removed = true;
+        d.close();
+        openConflicts();
+      } else error.textContent = caught.message;
     } finally {
       submitting = false;
       button.disabled = false;
@@ -3320,8 +3362,8 @@ function loadMediaTools() {
   host.inert = true;
   host.setAttribute("aria-busy", "true");
   mediaToolsPromise = Promise.all([
-    import("./image-resizer.mjs?v=110-cooking-step-ingredients"),
-    import("./video-converter.mjs?v=110-cooking-step-ingredients"),
+    import("./image-resizer.mjs?v=111-conflicts-inbox-settings"),
+    import("./video-converter.mjs?v=111-conflicts-inbox-settings"),
   ])
     .then(([{ setupImageResizer }, { setupVideoConverter }]) => {
       setupImageResizer($("#image-tools"));
@@ -3353,6 +3395,21 @@ $$("[data-media-tool]").forEach(
     }),
 );
 $("#undoRecent").onclick = runUndo;
+$("#reviewChanges").onclick = () => openConflicts();
+// Titles stop at the limit while typing or pasting, so say so as it gets close.
+document.addEventListener("input", (event) => {
+  const el = event.target;
+  if (el.name !== "title" || !(el.maxLength > 0)) return;
+  let count = el.parentElement.querySelector(":scope > .char-count");
+  if (el.value.length < el.maxLength * 0.9) return count?.remove();
+  if (!count) {
+    count = document.createElement("span");
+    count.className = "char-count";
+    count.setAttribute("role", "status");
+    el.after(count);
+  }
+  count.textContent = `${el.value.length} of ${el.maxLength} characters`;
+});
 initializeViewHistory();
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(() => {
@@ -3369,6 +3426,7 @@ const recipeInbox = createRecipeInbox({
   date: localDate,
   notify: toast,
   account: {
+    peek: () => cloud.recipeInboxAccount.peek(),
     acquire: (...args) => cloud.recipeInboxAccount.acquire(...args),
     renew: (...args) => cloud.recipeInboxAccount.renew(...args),
     release: (...args) => cloud.recipeInboxAccount.release(...args),
@@ -3452,6 +3510,7 @@ export {
   commitList,
   compress,
   dateLabel,
+  discardFailedOps,
   entryCover,
   failedOps,
   field,
@@ -3492,7 +3551,9 @@ export {
   save,
   select,
   selected,
+  serverRecords,
   storeDraft,
+  syncStatus,
   tab,
   title,
   toast,
